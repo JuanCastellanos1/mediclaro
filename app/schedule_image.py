@@ -140,6 +140,24 @@ def _mentions_food(instructions: str | None) -> bool:
     return bool(_COMIDAS_RE.search(_normalize_plain(instructions)))
 
 
+_FORM_WORDS_RE = re.compile(
+    r"\s+(?:tabletas?|c[aá]psulas?|comprimidos?|grageas?|jarabe|suspensi[oó]n|"
+    r"soluci[oó]n|ampollas?|gotas|crema|tab\.?|caps\.?)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _short_name(name: str, strength: str) -> str:
+    """Drop a trailing strength and dosage form copied into the name ("losartán 50 mg
+    tableta" → "losartán"); the strength is printed on its own line under the name."""
+    short = name
+    for _ in range(2):
+        short = _FORM_WORDS_RE.sub("", short).strip()
+        if strength and short.lower().endswith(strength.lower()):
+            short = short[: -len(strength)].strip()
+    return short or name
+
+
 def _candidate_font_paths(role: Literal["display", "mono"]) -> list[str]:
     paths: list[str] = []
     if FONTS_DIR.is_dir():
@@ -321,6 +339,7 @@ def _build_row_specs(lines: list[PrescriptionLine]) -> tuple[
             or f"Línea {line.line_no}"
         ).strip()
         strength = (line.strength.value or "").strip()
+        name = _short_name(name, strength)
 
         tags: list[str] = []
         if any("ayunas" in d.tags for d in line_doses):

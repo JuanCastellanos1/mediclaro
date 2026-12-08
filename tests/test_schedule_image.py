@@ -152,3 +152,13 @@ def test_drawn_font_width_fits_cell(size: str):
         for op in layout._text_ops:
             x0, _, x1, _ = load_font(op.role, op.font_px).getbbox(op.text)
             assert op.x + x1 <= op.cell[2], f"{op.text!r} ({op.role} {op.font_px}px) overflows {op.cell}"
+
+
+def test_short_name_drops_copied_strength_and_form():
+    from app.schedule_image import _short_name
+
+    assert _short_name("losartán 50 mg tableta", "50 mg") == "losartán"
+    assert _short_name("Lipitor 20 mg tableta", "20 mg") == "Lipitor"
+    assert _short_name("Metformina", "850 mg") == "Metformina"
+    assert _short_name("AMOXICILINA + ÁCIDO CLAVULÁNICO SUSPENSIÓN", "875/125 mg") == "AMOXICILINA + ÁCIDO CLAVULÁNICO"
+    assert _short_name("50 mg", "50 mg") == "50 mg"

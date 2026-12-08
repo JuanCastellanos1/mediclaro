@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import io
+import re
 import string
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -203,3 +205,31 @@ def test_english_helpers_in_interactions_review_pipeline_and_extract():
         extract.error_message_for(quota_err, "en")
         == extract.QUOTA_EXHAUSTED_MESSAGE_EN
     )
+
+
+def test_all_template_t_keys_exist_in_both_languages():
+    templates_dir = Path(__file__).resolve().parent.parent / "templates"
+    pattern = re.compile(r"""\bt\(\s*(?:"([^"]+)"|'([^']+)')""")
+    found_keys: set[str] = set()
+
+    for template_path in sorted(templates_dir.glob("*.html")):
+        content = template_path.read_text(encoding="utf-8")
+        for match in pattern.finditer(content):
+            key = match.group(1) or match.group(2)
+            found_keys.add(key)
+            assert key in i18n.STRINGS["es"], (
+                f"Missing 'es' key {key!r} referenced in {template_path.name}"
+            )
+            assert key in i18n.STRINGS["en"], (
+                f"Missing 'en' key {key!r} referenced in {template_path.name}"
+            )
+
+    assert found_keys, "Expected at least one t() key across templates/*.html"
+
+
+def test_index_english_renders_html_lang_and_take_a_photo():
+    client = TestClient(app)
+    response = client.get("/?lang=en")
+    assert response.status_code == 200
+    assert '<html lang="en">' in response.text
+    assert "Take a photo" in response.text

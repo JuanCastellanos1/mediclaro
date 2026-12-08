@@ -1,15 +1,22 @@
 {% macro steps(current) -%}
-{%- set items = [(1, "Fotos"), (2, "Revisar"), (3, "Horario"), (4, "Alertas")] -%}
-<nav class="steps-nav" aria-label="Progreso">
-  <ol class="steps" aria-label="Pasos">
-    {%- for num, label in items -%}
+{%- set step_names = {
+  1: t("steps.step_1"),
+  2: t("steps.step_2"),
+  3: t("steps.step_3"),
+  4: t("steps.step_4")
+} -%}
+{%- set current_name = step_names.get(current, "") -%}
+<nav class="steps-nav" aria-label="{{ t('steps.nav_label') }}">
+  <ul class="steps">
+    {%- for num in [1, 2, 3, 4] -%}
     {%- set is_current = (num == current) -%}
     {%- set is_done = (num < current) -%}
     <li class="steps-item{% if is_current %} steps-item--current{% elif is_done %} steps-item--done{% else %} steps-item--future{% endif %}"{% if is_current %} aria-current="step"{% endif %}>
-      <span class="steps-num mono" aria-hidden="true">{{ num }}</span>
-      <span class="steps-label">{% if is_done %}<span class="steps-check" aria-hidden="true">✓ </span><span class="visually-hidden">Completado: </span>{% endif %}<span class="steps-word">{{ label }}</span></span>
+      <span class="visually-hidden">{{ num }}</span>
+      <span class="visually-hidden">{% if is_done %}{{ t("steps.done_prefix") }}{% endif %}{{ step_names[num] }}</span>
     </li>
     {%- endfor -%}
-  </ol>
+  </ul>
+  <p class="steps-caption">{{ t("steps.caption", n=current, name=current_name) }}</p>
 </nav>
 {%- endmacro %}

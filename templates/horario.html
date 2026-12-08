@@ -1,57 +1,97 @@
 {% from "_macros.html" import med_glyph, pill_art %}
-{% from "_steps.html" import steps %}
+{% from "_steps.html" import steps with context %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Su horario — MediClaro</title>
+  <title>{{ t("horario.page_title") }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/horario.js" defer></script>
 </head>
 <body>
-  <div class="page page--results">
-    <header class="site-header">
-      {{ steps(3) }}
-      <div class="back-row">
-        <button type="button" class="back-link" data-back="1">← Atrás</button>
-        <noscript><a class="back-link" href="/">← Atrás</a></noscript>
-      </div>
-      <h1>Su horario</h1>
-      {% if result.model_used or result.elapsed_s is not none %}
-      <!-- model: {{ result.model_used or '' }}{% if result.model_used and result.elapsed_s is not none %} · {% endif %}{% if result.elapsed_s is not none %}{{ "%.1f"|format(result.elapsed_s) }} s{% endif %} -->
-      {% endif %}
+  <div class="app">
+    <header class="app-bar">
+      <a class="app-brand" href="/">
+        <span class="app-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <circle cx="14" cy="14" r="12" stroke="#1F3FBF" stroke-width="2.5"/>
+            <g transform="rotate(-35 14 14)">
+              <rect x="8" y="10.5" width="12" height="7" rx="3.5" stroke="#1F3FBF" stroke-width="1.8"/>
+              <path d="M14 10.5H11.5A3.5 3.5 0 0 0 11.5 17.5H14V10.5Z" fill="#1F3FBF"/>
+            </g>
+          </svg>
+        </span>
+        <span>{{ t("app.name") }}</span>
+      </a>
+      <span class="lang-chip">{{ lang | upper }}</span>
     </header>
 
-    <main class="results-main">
+    {{ steps(3) }}
+
+    <main class="app-main results-main">
+      <div class="screen-header">
+        <div class="back-row">
+          <button type="button" class="btn-ghost back-link" data-back="1">
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>{{ t("common.back") }}</span>
+          </button>
+          <noscript>
+            <a class="btn-ghost back-link" href="/">{{ t("common.back") }}</a>
+          </noscript>
+        </div>
+        <h1>{{ t("horario.title") }}</h1>
+        {% if result.model_used or result.elapsed_s is not none %}
+        <!-- model: {{ result.model_used or '' }}{% if result.model_used and result.elapsed_s is not none %} · {% endif %}{% if result.elapsed_s is not none %}{{ "%.1f"|format(result.elapsed_s) }} s{% endif %} -->
+        {% endif %}
+      </div>
+
       {% if alert_banner_text %}
       <section class="alert-banner{% if alert_banner_major %} alert-banner--major{% endif %}" role="alert">
-        <p class="alert-banner-text">{{ alert_banner_text }}</p>
-        <form class="inline-alert-form" method="post" action="/alertas">
+        <p class="alert-banner-text">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="vertical-align: -3px; margin-right: 6px; color: var(--red);">
+            <polygon points="12,3 22,20 2,20" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+            <line x1="12" y1="9.5" x2="12" y2="14.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="12" cy="17.2" r="1.2" fill="currentColor"/>
+          </svg>
+          {{ alert_banner_text }}
+        </p>
+        <form class="action-form" method="post" action="/alertas">
           <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
           <input type="hidden" name="model_used" value="{{ result.model_used or '' }}">
           <input type="hidden" name="elapsed_s" value="{{ result.elapsed_s if result.elapsed_s is not none else '' }}">
-          <button type="submit" class="banner-link-button">Ver alertas en el paso 4</button>
+          <button type="submit" class="banner-link-button">
+            <span>{{ t("horario.banner_cta") }}</span>
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M5 12H19M19 12L13 6M19 12L13 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </button>
         </form>
       </section>
       {% endif %}
 
       <section class="results-section" aria-labelledby="heading-pastillero">
-        <h2 id="heading-pastillero">Pastillero de hoy</h2>
+        <h2 id="heading-pastillero">{{ t("horario.pillbox_heading") }}</h2>
 
         {% if has_scheduled_doses %}
         <div class="day-progress">
           <p class="day-progress-text mono">
-            <span id="taken-count">0</span> de {{ scheduled_count }} tomas hoy
+            <span id="taken-count">0</span>{{ t("horario.progress_of", total=scheduled_count) }}
           </p>
           <div
             class="day-progress-track"
             id="taken-progress"
             role="progressbar"
-            aria-label="Tomas completadas hoy"
+            aria-label="{{ t('horario.progress_label') }}"
             aria-valuemin="0"
             aria-valuemax="{{ scheduled_count }}"
             aria-valuenow="0"
@@ -61,8 +101,8 @@
         </div>
 
         <div class="all-done-card" id="all-done" role="status" hidden>
-          <span class="all-done-stamp mono">TODAS LAS TOMAS DE HOY</span>
-          <p class="all-done-text">Buen trabajo. Mañana empieza de nuevo.</p>
+          <span class="all-done-stamp mono">{{ t("horario.all_done_stamp") }}</span>
+          <p class="all-done-text">{{ t("horario.all_done_text") }}</p>
         </div>
 
         <div class="pastillero">
@@ -73,30 +113,30 @@
               <span class="slot-icon" aria-hidden="true">
                 {% if slot.key == "manana" %}
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                  <line x1="3" y1="18" x2="21" y2="18" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="3" y1="18" x2="21" y2="18" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
                   <path d="M7 18A5 5 0 0 1 17 18" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="12" y1="6" x2="12" y2="9" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="5.6" y1="10.6" x2="7.7" y2="12.7" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="18.4" y1="10.6" x2="16.3" y2="12.7" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="12" y1="6" x2="12" y2="9" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="5.6" y1="10.6" x2="7.7" y2="12.7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="18.4" y1="10.6" x2="16.3" y2="12.7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
                 </svg>
                 {% elif slot.key == "mediodia" %}
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
                   <circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="12" y1="3" x2="12" y2="5.5" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="12" y1="18.5" x2="12" y2="21" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="3" y1="12" x2="5.5" y2="12" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="18.5" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="5.6" y1="5.6" x2="7.4" y2="7.4" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="16.6" y1="16.6" x2="18.4" y2="18.4" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="18.4" y1="5.6" x2="16.6" y2="7.4" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="7.4" y1="16.6" x2="5.6" y2="18.4" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="12" y1="3" x2="12" y2="5.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="12" y1="18.5" x2="12" y2="21" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="3" y1="12" x2="5.5" y2="12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="18.5" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="5.6" y1="5.6" x2="7.4" y2="7.4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="16.6" y1="16.6" x2="18.4" y2="18.4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="18.4" y1="5.6" x2="16.6" y2="7.4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <line x1="7.4" y1="16.6" x2="5.6" y2="18.4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
                 </svg>
                 {% elif slot.key == "tarde" %}
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                  <line x1="3" y1="16" x2="21" y2="16" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="3" y1="16" x2="21" y2="16" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
                   <path d="M7.5 16A4.5 4.5 0 0 1 16.5 16" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="6" y1="19.5" x2="18" y2="19.5" stroke="currentColor" stroke-width="1.5"/>
-                  <line x1="12" y1="7" x2="12" y2="9.5" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="6" y1="19.5" x2="18" y2="19.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <line x1="12" y1="7" x2="12" y2="9.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
                 </svg>
                 {% else %}
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
@@ -113,17 +153,13 @@
               <li class="dose-item">
                 <button type="button" class="dose-toggle" aria-pressed="false">
                   <span class="dose-art">
-                    {{ pill_art(line_index_map.get(dose.line_no, 0), line_shapes.get(dose.line_no), 56) }}
+                    {{ pill_art(line_index_map.get(dose.line_no, 0), line_shapes.get(dose.line_no), 40) }}
                   </span>
                   <span class="dose-info">
                     <span class="dose-name">{{ dose.name }}</span>
-                    <span class="dose-meta-line">
-                      <span class="dose-time mono">{{ dose.time_str }}</span>
-                      {% if dose.dose_text %}
-                      <span class="dose-sep" aria-hidden="true">·</span>
-                      <span class="dose-amount mono">{{ dose.dose_text }}</span>
-                      {% endif %}
-                    </span>
+                    {% if dose.dose_text %}
+                    <span class="dose-amount mono">{{ dose.dose_text }}</span>
+                    {% endif %}
                     {% if dose.tags %}
                     <span class="dose-tags">
                       {% for tag in dose.tags %}
@@ -131,11 +167,12 @@
                       {% endfor %}
                     </span>
                     {% endif %}
-                    <span class="dose-taken-stamp mono" aria-hidden="true">TOMADA</span>
+                    <span class="dose-taken-stamp mono" aria-hidden="true">{{ t("horario.taken_chip") }}</span>
                   </span>
+                  <span class="dose-time mono">{{ dose.time_str }}</span>
                   <span class="dose-check" aria-hidden="true">
-                    <svg class="dose-check-icon" width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                      <path d="M4.5 11.5L9 16L17.5 6.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"/>
+                    <svg class="dose-check-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                      <path d="M4.5 10.5L8.2 14.2L15.5 6.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </span>
                 </button>
@@ -147,10 +184,10 @@
           {% endfor %}
         </div>
         {% else %}
-        <div class="empty-schedule">
-          <p class="empty-state-title">Todavía no hay tomas programadas.</p>
+        <div class="card">
+          <p class="empty-state-title">{{ t("horario.empty_title") }}</p>
           {% if empty_schedule_reasons %}
-          <ul class="empty-reasons">
+          <ul>
             {% for reason in empty_schedule_reasons %}
             <li>{{ reason }}</li>
             {% endfor %}
@@ -161,24 +198,37 @@
 
         {% if unscheduled_review_names %}
         <p class="review-note">
-          Estos medicamentos no se programaron hasta que usted confirme los datos: {{ unscheduled_review_names | join(", ") }}.
+          {{ t("horario.review_note", names=unscheduled_review_names | join(", ")) }}
         </p>
         {% endif %}
       </section>
 
       {% if prn_items %}
-      <section class="results-section prn-section" aria-labelledby="heading-prn">
-        <h2 id="heading-prn">Solo si lo necesita</h2>
+      <section class="slot-section" aria-labelledby="heading-prn">
+        <header class="slot-header">
+          <span class="slot-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+              <line x1="12" y1="8" x2="12" y2="16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="8" y1="12" x2="16" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <h2 class="slot-heading" id="heading-prn">{{ t("horario.prn_heading") }}</h2>
+        </header>
         <ul class="dose-list">
           {% for item in prn_items %}
           <li class="dose-item dose-item--prn">
             <span class="dose-art">
-              {{ pill_art(line_index_map.get(item.line_no, 0), line_shapes.get(item.line_no), 56) }}
+              {{ pill_art(line_index_map.get(item.line_no, 0), line_shapes.get(item.line_no), 40) }}
             </span>
             <span class="dose-info">
               <span class="dose-name">{{ item.name }}</span>
               {% if item.tags %}
-              <span class="dose-prn-note">({{ item.tags | join(", ") }})</span>
+              <span class="dose-tags">
+                {% for tag in item.tags %}
+                <span class="dose-chip">{{ tag }}</span>
+                {% endfor %}
+              </span>
               {% endif %}
             </span>
           </li>
@@ -187,33 +237,38 @@
       </section>
       {% endif %}
 
-      <section class="results-section" aria-labelledby="heading-guardar">
-        <h2 id="heading-guardar">Guardar o imprimir su horario</h2>
+      <section class="card results-section" aria-labelledby="heading-guardar">
+        <h2 id="heading-guardar">{{ t("horario.save_heading") }}</h2>
         <div class="horario-actions">
-          <div class="sticky-bar">
-            <form class="action-form" id="download-phone-form" method="post" action="/horario.png">
-              <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
-              <input type="hidden" name="size" value="phone">
-              <button class="submit-button" type="submit">
-                Descargar mi horario
-              </button>
-            </form>
-          </div>
-
           <div class="secondary-actions-grid">
             <form class="action-form" method="post" action="/horario.png">
               <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
               <input type="hidden" name="size" value="print">
-              <button class="secondary-button" type="submit">
-                Versión para imprimir (A4)
+              <button class="btn-secondary" type="submit">
+                <span class="btn-icon" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                    <path d="M6 9V4H18V9" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                    <rect x="4" y="9" width="16" height="8" rx="2" stroke="currentColor" stroke-width="1.9"/>
+                    <path d="M7 14H17V20H7V14Z" fill="#FFFFFF" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span>{{ t("horario.download_print") }}</span>
               </button>
             </form>
 
             {% if lines_json %}
-            <form class="action-form calendar-form" method="post" action="/calendario.ics">
+            <form class="action-form" method="post" action="/calendario.ics">
               <input type="hidden" name="lines_json" value="{{ lines_json }}">
-              <button class="secondary-button" type="submit">
-                Agregar al calendario (.ics)
+              <button class="btn-secondary" type="submit">
+                <span class="btn-icon" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                    <rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.9"/>
+                    <line x1="3.5" y1="10" x2="20.5" y2="10" stroke="currentColor" stroke-width="1.9"/>
+                    <line x1="8" y1="3" x2="8" y2="6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                    <line x1="16" y1="3" x2="16" y2="6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span>{{ t("horario.add_calendar") }}</span>
               </button>
             </form>
             {% endif %}
@@ -222,36 +277,41 @@
               <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
               <input type="hidden" name="model_used" value="{{ result.model_used or '' }}">
               <input type="hidden" name="elapsed_s" value="{{ result.elapsed_s if result.elapsed_s is not none else '' }}">
-              <button class="secondary-button" type="submit">
-                Ver alertas (paso 4)
+              <button class="btn-secondary" type="submit">
+                <span class="btn-icon" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                    <path d="M5 12H19M19 12L13 6M19 12L13 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span>{{ t("horario.see_alerts") }}</span>
               </button>
             </form>
           </div>
         </div>
       </section>
 
-      <section class="results-section" aria-label="Su fórmula confirmada">
+      <section class="results-section" aria-label="{{ t('horario.confirmed_label') }}">
         {% set line_count = result.reconciliation.lines | length if (result.reconciliation and result.reconciliation.lines) else 0 %}
         <details class="confirmed-details">
           <summary class="confirmed-summary">
-            Su fórmula confirmada ({{ line_count }} {{ "medicamento" if line_count == 1 else "medicamentos" }})
+            {% if line_count == 1 %}{{ t("horario.confirmed_summary_one") }}{% else %}{{ t("horario.confirmed_summary_many", n=line_count) }}{% endif %}
           </summary>
           <div class="confirmed-details-body">
             {% if result.reconciliation and result.reconciliation.lines %}
             <ul class="confirmed-list">
               {% for lr in result.reconciliation.lines %}
               {% set line = lr.line %}
-              {% set med_name = line.name_as_written.value or line.active_ingredient.value or ("Línea " ~ line.line_no) %}
+              {% set med_name = line.name_as_written.value or line.active_ingredient.value or t("med.line_fallback", n=line.line_no) %}
               <li class="confirmed-item">
                 <div class="confirmed-header">
                   <div class="confirmed-title">
-                    {{ pill_art(line_index_map.get(line.line_no, loop.index0), line_shapes.get(line.line_no), 40) }}
-                    <strong class="confirmed-name">{{ med_name }}</strong>
+                    {{ pill_art(line_index_map.get(line.line_no, loop.index0), line_shapes.get(line.line_no), 36) }}
+                    <strong>{{ med_name }}</strong>
                   </div>
                   {% if lr.cum is not none %}
-                  <span class="stamp stamp--verified stamp--compact">VERIFICADO INVIMA</span>
+                  <span class="badge badge--verified stamp--compact">{{ t("badge.verified") }}</span>
                   {% else %}
-                  <span class="stamp stamp--unverified stamp--compact">NO VERIFICADO</span>
+                  <span class="badge badge--unverified stamp--compact">{{ t("badge.unverified") }}</span>
                   {% endif %}
                 </div>
                 <p class="confirmed-meta mono">
@@ -274,10 +334,7 @@
                 {% if extra_flags %}
                 <ul class="flag-list">
                   {% for flag in extra_flags %}
-                  <li class="flag flag--warn">
-                    <span class="flag-marker" aria-hidden="true">[!]</span>
-                    {{ flag_labels.get(flag, flag) }}
-                  </li>
+                  <li class="flag flag--warn">{{ flag_labels.get(flag, flag) }}</li>
                   {% endfor %}
                 </ul>
                 {% endif %}
@@ -285,18 +342,18 @@
               {% endfor %}
             </ul>
             {% else %}
-            <p>No se encontraron líneas de medicamentos en las imágenes.</p>
+            <p class="confirmed-meta">{{ t("horario.confirmed_empty") }}</p>
             {% endif %}
 
             {% if result.reconciliation and result.reconciliation.extra_boxes %}
-            <div class="confirmed-extra-boxes">
-              <h3 class="confirmed-subhead">Cajas adicionales</h3>
+            <div>
+              <h3>{{ t("horario.extra_boxes_heading") }}</h3>
               <ul class="extra-boxes-list">
                 {% for box_res in result.reconciliation.extra_boxes %}
                 <li class="extra-box-item">
-                  <div class="extra-box-title">
+                  <div>
                     <strong>
-                      {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or ("Caja " ~ (box_res.box.image_index + 1)) }}
+                      {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or t("med.box_fallback", n=box_res.box.image_index + 1) }}
                     </strong>
                     {% if box_res.box.strength.value %}
                     <span class="mono">{{ box_res.box.strength.value }}</span>
@@ -304,10 +361,10 @@
                   </div>
                   <ul class="flag-list">
                     {% if box_res.cum is not none %}
-                    <li class="flag flag--ok">VERIFICADO INVIMA</li>
+                    <li class="badge badge--verified stamp--compact">{{ t("badge.verified") }}</li>
                     {% endif %}
                     {% for flag in box_res.flags %}
-                    <li class="flag flag--warn"><span class="flag-marker" aria-hidden="true">[!]</span> {{ flag_labels.get(flag, flag) }}</li>
+                    <li class="flag flag--warn">{{ flag_labels.get(flag, flag) }}</li>
                     {% endfor %}
                   </ul>
                 </li>
@@ -318,11 +375,34 @@
           </div>
         </details>
       </section>
+
+      <div class="action-bar sticky-bar">
+        <form
+          class="action-form"
+          id="download-phone-form"
+          method="post"
+          action="/horario.png"
+          data-share-filename="{{ t('filename.png_phone') }}"
+          data-share-title="{{ t('horario.share_title') }}"
+        >
+          <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
+          <input type="hidden" name="size" value="phone">
+          <button class="btn-primary" type="submit">
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M12 4V15M12 15L7.5 10.5M12 15L16.5 10.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4 17V18.5A1.5 1.5 0 0 0 5.5 20H18.5A1.5 1.5 0 0 0 20 18.5V17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span>{{ t("horario.download_phone") }}</span>
+          </button>
+        </form>
+      </div>
     </main>
 
-    <footer class="site-footer site-footer--split">
-      <p>Información, no consejo médico.</p>
-      <p><a class="action-link" href="/">Nueva fórmula</a></p>
+    <footer class="app-footer">
+      <p>{{ t("footer.disclaimer") }}</p>
+      <p><a class="action-link" href="/">{{ t("footer.new_prescription") }}</a></p>
     </footer>
   </div>
 </body>

@@ -75,9 +75,12 @@
     typeof File === "function" &&
     typeof fetch === "function"
   ) {
+    var shareFilename = phoneForm.getAttribute("data-share-filename") || "schedule.png";
+    var shareTitle = phoneForm.getAttribute("data-share-title") || "";
+
     var canSharePng = false;
     try {
-      var probe = new File([""], "mi-horario.png", { type: "image/png" });
+      var probe = new File([""], shareFilename, { type: "image/png" });
       canSharePng = navigator.canShare({ files: [probe] });
     } catch (_err) {
       canSharePng = false;
@@ -102,10 +105,10 @@
             return resp.blob();
           })
           .then(function (blob) {
-            var file = new File([blob], "mi-horario.png", { type: "image/png" });
+            var file = new File([blob], shareFilename, { type: "image/png" });
             return navigator.share({
               files: [file],
-              title: "Mi horario de medicamentos"
+              title: shareTitle
             });
           })
           .catch(function (err) {

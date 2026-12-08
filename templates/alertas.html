@@ -1,139 +1,157 @@
 {% from "_macros.html" import med_glyph %}
-{% from "_steps.html" import steps %}
+{% from "_steps.html" import steps with context %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Alertas entre sus medicamentos — MediClaro</title>
+  <title>{{ t("alertas.page_title") }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/horario.js" defer></script>
 </head>
 <body>
-  <div class="page page--results">
-    <header class="site-header">
-      {{ steps(4) }}
-      <div class="back-row">
-        <button type="button" class="back-link" data-back="1">← Atrás</button>
-        <noscript><a class="back-link" href="/">← Atrás</a></noscript>
-      </div>
-      <h1>Alertas entre sus medicamentos</h1>
-      {% if result.model_used or result.elapsed_s is not none %}
-      <!-- model: {{ result.model_used or '' }}{% if result.model_used and result.elapsed_s is not none %} · {% endif %}{% if result.elapsed_s is not none %}{{ "%.1f"|format(result.elapsed_s) }} s{% endif %} -->
-      {% endif %}
+  <div class="app">
+    <header class="app-bar">
+      <a class="app-brand" href="/">
+        <span class="app-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <circle cx="14" cy="14" r="12" stroke="#1F3FBF" stroke-width="2.5"/>
+            <g transform="rotate(-35 14 14)">
+              <rect x="8" y="10.5" width="12" height="7" rx="3.5" stroke="#1F3FBF" stroke-width="1.8"/>
+              <path d="M14 10.5H11.5A3.5 3.5 0 0 0 11.5 17.5H14V10.5Z" fill="#1F3FBF"/>
+            </g>
+          </svg>
+        </span>
+        <span>{{ t("app.name") }}</span>
+      </a>
+      <span class="lang-chip">{{ lang | upper }}</span>
     </header>
 
-    <main class="results-main">
-      <section class="results-section" aria-labelledby="heading-alertas">
-        <h2 id="heading-alertas" class="visually-hidden">Alertas entre sus medicamentos</h2>
+    {{ steps(4) }}
+
+    <main class="app-main results-main">
+      <div class="screen-header">
+        <div class="back-row">
+          <button type="button" class="btn-ghost back-link" data-back="1">
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>{{ t("common.back") }}</span>
+          </button>
+          <noscript>
+            <a class="btn-ghost back-link" href="/">{{ t("common.back") }}</a>
+          </noscript>
+        </div>
+        <h1>{{ t("alertas.title") }}</h1>
+        {% if result.model_used or result.elapsed_s is not none %}
+        <!-- model: {{ result.model_used or '' }}{% if result.model_used and result.elapsed_s is not none %} · {% endif %}{% if result.elapsed_s is not none %}{{ "%.1f"|format(result.elapsed_s) }} s{% endif %} -->
+        {% endif %}
+      </div>
+
+      <section class="results-section" aria-label="{{ t('alertas.title') }}">
         {% if interactions_checked %}
         {% if alerts %}
-        {% set groups = [
-          ("Major", "GRAVE", "major"),
-          ("Moderate", "MODERADA", "moderate"),
-          ("Minor", "LEVE", "minor")
+        {% set level_order = [
+          ("Major", "major"),
+          ("Moderate", "moderate"),
+          ("Minor", "minor")
         ] %}
-        <div class="alert-groups">
-          {% for level_key, level_heading, level_slug in groups %}
+        <div class="alert-list">
+          {% for level_key, level_slug in level_order %}
           {% set group_alerts = alerts | selectattr("level", "equalto", level_key) | list %}
-          {% if group_alerts %}
-          <section class="alert-group alert-group--{{ level_slug }}" aria-labelledby="heading-group-{{ level_slug }}">
-            <h2 class="alert-group-heading mono" id="heading-group-{{ level_slug }}">{{ level_heading }}</h2>
-            <div class="alert-list">
-              {% for alert in group_alerts %}
-              <article class="alert-card alert-card--{{ level_slug }}">
-                <header class="alert-header alert-header--{{ level_slug }}">
-                  <span class="alert-icon" aria-hidden="true">
-                    {% if level_key == "Major" %}
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                      <polygon points="12,3 22,20 2,20" fill="#F4F1EA" stroke="#C2261B" stroke-width="2.2" stroke-linejoin="round"/>
-                      <line x1="12" y1="9.5" x2="12" y2="14.5" stroke="#C2261B" stroke-width="2.2" stroke-linecap="square"/>
-                      <circle cx="12" cy="17.5" r="1.2" fill="#C2261B"/>
-                    </svg>
-                    {% elif level_key == "Moderate" %}
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                      <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
-                      <line x1="12" y1="7.5" x2="12" y2="13.2" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
-                      <circle cx="12" cy="16.5" r="1.2" fill="currentColor"/>
-                    </svg>
-                    {% else %}
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                      <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
-                      <circle cx="12" cy="8" r="1.2" fill="currentColor"/>
-                      <line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
-                    </svg>
-                    {% endif %}
-                  </span>
-                  <span class="alert-level">{{ alert.level_es }}</span>
-                </header>
-                <div class="alert-body">
-                  <p class="alert-pair">
-                    <span class="alert-med">
-                      {% if alert.a_glyph_index is not none %}
-                      {{ med_glyph(alert.a_glyph_index, 24) }}
-                      {% endif %}
-                      <strong>{{ alert.a_label }}</strong>
-                    </span>
-                    <span class="alert-plus" aria-hidden="true">+</span>
-                    <span class="alert-med">
-                      {% if alert.b_glyph_index is not none %}
-                      {{ med_glyph(alert.b_glyph_index, 24) }}
-                      {% endif %}
-                      <strong>{{ alert.b_label }}</strong>
-                    </span>
-                  </p>
+          {% for alert in group_alerts %}
+          <article class="alert-card alert-card--{{ level_slug }}">
+            <header class="alert-header alert-header--{{ level_slug }}">
+              <span class="btn-icon" aria-hidden="true">
+                {% if level_key == "Major" %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <polygon points="12,3 22,20 2,20" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                  <line x1="12" y1="9.5" x2="12" y2="14.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                  <circle cx="12" cy="17.2" r="1.2" fill="currentColor"/>
+                </svg>
+                {% elif level_key == "Moderate" %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
+                  <line x1="12" y1="7.5" x2="12" y2="13.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="12" cy="16.5" r="1.2" fill="currentColor"/>
+                </svg>
+                {% else %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
+                  <circle cx="12" cy="8" r="1.2" fill="currentColor"/>
+                  <line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                {% endif %}
+              </span>
+              <span class="alert-level">{{ alert.level_es }}</span>
+            </header>
 
-                  {% if alert.que_pasa %}
-                  <div class="alert-fda">
-                    <p class="alert-fda-label">Según la etiqueta oficial (FDA, EE. UU.):</p>
-                    <p class="alert-fda-text">{{ alert.que_pasa }}</p>
-                    {% if alert.que_hacer %}
-                    <p class="alert-fda-action">{{ alert.que_hacer }}</p>
-                    {% endif %}
-                    {% if alert.dailymed_url %}
-                    <p class="alert-fda-link">
-                      <a class="action-link" href="{{ alert.dailymed_url }}" target="_blank" rel="noopener noreferrer">Ver la etiqueta en DailyMed</a>
-                    </p>
-                    {% endif %}
-                    {% if alert.quotes %}
-                    <details class="alert-quotes">
-                      <summary>Ver texto original (inglés)</summary>
-                      {% for quote in alert.quotes %}
-                      <blockquote lang="en">{{ quote }}</blockquote>
-                      {% endfor %}
-                    </details>
-                    {% endif %}
-                  </div>
+            <div class="alert-body">
+              <p class="alert-pair">
+                <span class="alert-med">
+                  {% if alert.a_glyph_index is not none %}
+                  {{ med_glyph(alert.a_glyph_index, 24) }}
                   {% endif %}
+                  <strong>{{ alert.a_label }}</strong>
+                </span>
+                <span class="alert-plus" aria-hidden="true">+</span>
+                <span class="alert-med">
+                  {% if alert.b_glyph_index is not none %}
+                  {{ med_glyph(alert.b_glyph_index, 24) }}
+                  {% endif %}
+                  <strong>{{ alert.b_label }}</strong>
+                </span>
+              </p>
 
-                  {% if alert.text_es %}
-                  <p class="alert-base">{{ alert.text_es }}</p>
-                  {% endif %}
-                </div>
-                <footer class="alert-footer">
-                  <p class="alert-source">Fuente de la clasificación: DDInter 2.0 (CC BY-NC-SA 4.0)</p>
-                  <p class="alert-pharmacist">Pregúntele a su farmacéutico o médico antes de cambiar algo.</p>
-                </footer>
-              </article>
-              {% endfor %}
+              {% if alert.que_pasa %}
+              <div class="alert-fda">
+                <p class="alert-fda-label">{{ t("alertas.fda_label") }}</p>
+                <p class="alert-fda-text">{{ alert.que_pasa }}</p>
+                {% if alert.que_hacer %}
+                <p class="alert-fda-action">{{ alert.que_hacer }}</p>
+                {% endif %}
+                {% if alert.dailymed_url %}
+                <p class="alert-fda-link">
+                  <a class="action-link" href="{{ alert.dailymed_url }}" target="_blank" rel="noopener noreferrer">{{ t("alertas.dailymed_link") }}</a>
+                </p>
+                {% endif %}
+                {% if alert.quotes %}
+                <details class="alert-quotes">
+                  <summary>{{ t("alertas.original_text") }}</summary>
+                  {% for quote in alert.quotes %}
+                  <blockquote lang="en">{{ quote }}</blockquote>
+                  {% endfor %}
+                </details>
+                {% endif %}
+              </div>
+              {% endif %}
+
+              {% if alert.text_es %}
+              <p class="alert-base">{{ alert.text_es }}</p>
+              {% endif %}
             </div>
-          </section>
-          {% endif %}
+
+            <footer class="alert-footer">
+              <p class="alert-source">{{ t("alertas.source_line") }}</p>
+              <p class="alert-pharmacist">{{ pharmacist_note or t("interactions.pharmacist") }}</p>
+            </footer>
+          </article>
+          {% endfor %}
           {% endfor %}
         </div>
         {% else %}
-        <p class="alerts-empty">
-          No encontramos interacciones registradas en DDInter entre estos medicamentos. Esto no significa que la combinación sea segura: pregúntele a su farmacéutico.
-        </p>
+        <p class="alerts-empty">{{ t("alertas.empty") }}</p>
         {% endif %}
 
         {% if unclassified %}
         <div class="alerts-meta">
-          <p class="alerts-meta-label">Combinaciones registradas sin clasificar:</p>
-          <ul class="alerts-meta-list">
+          <p>{{ t("alertas.unclassified_label") }}</p>
+          <ul>
             {% for pair_text in unclassified %}
             <li>{{ pair_text }}</li>
             {% endfor %}
@@ -143,24 +161,29 @@
 
         {% if not_found_labels %}
         <p class="alerts-meta">
-          No pudimos revisar: {{ not_found_labels | join(", ") }}.
+          {{ t("alertas.not_found", names=not_found_labels | join(", ")) }}
         </p>
         {% endif %}
         {% else %}
-        <p class="alerts-empty">
-          No pudimos revisar las interacciones en este momento. Pregúntele a su farmacéutico antes de combinar estos medicamentos.
-        </p>
+        <p class="alerts-empty">{{ t("alertas.unavailable") }}</p>
         {% endif %}
       </section>
 
-      <div class="finish-actions">
-        <a class="submit-button link-button" href="/">Terminar</a>
+      <div class="action-bar finish-actions">
+        <a class="btn-primary" href="/">
+          <span class="btn-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+              <path d="M5 12.5L9.5 17L19 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span>{{ t("alertas.done") }}</span>
+        </a>
       </div>
     </main>
 
-    <footer class="site-footer site-footer--split">
-      <p>Información, no consejo médico.</p>
-      <p><a class="action-link" href="/">Nueva fórmula</a></p>
+    <footer class="app-footer">
+      <p>{{ t("footer.disclaimer") }}</p>
+      <p><a class="action-link" href="/">{{ t("footer.new_prescription") }}</a></p>
     </footer>
   </div>
 </body>

@@ -3,6 +3,8 @@
   var cajasInput = document.getElementById("input-cajas");
   var formulaFeedback = document.getElementById("formula-feedback");
   var cajasFeedback = document.getElementById("cajas-feedback");
+  var formulaThumbs = document.getElementById("formula-thumbs");
+  var cajasThumbs = document.getElementById("cajas-thumbs");
   var form = document.getElementById("upload-form");
   var submitButton = document.getElementById("submit-button");
   var exampleForm = document.getElementById("example-form");
@@ -13,46 +15,103 @@
   var statusEl = document.getElementById("form-status");
 
   var previewUrl = null;
+  var thumbUrls = { formula: [], cajas: [] };
   var stepTimer = null;
+  var MAX_THUMBS = 4;
 
-  var baseReadingSteps = [
-    "Leyendo nombres…",
-    "Leyendo concentraciones…",
-    "Leyendo frecuencias…",
-    "Buscando en el registro INVIMA…"
-  ];
+  function canUseObjectUrl() {
+    return (
+      typeof window !== "undefined" &&
+      window.URL &&
+      typeof URL.createObjectURL === "function"
+    );
+  }
+
+  function revokeUrl(url) {
+    if (url && window.URL && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(url);
+    }
+  }
 
   function clearPreviewUrl() {
-    if (previewUrl && window.URL && typeof URL.revokeObjectURL === "function") {
-      URL.revokeObjectURL(previewUrl);
+    if (previewUrl) {
+      revokeUrl(previewUrl);
       previewUrl = null;
     }
   }
 
+  function clearThumbUrls(bucket) {
+    var list = thumbUrls[bucket] || [];
+    for (var i = 0; i < list.length; i++) {
+      revokeUrl(list[i]);
+    }
+    thumbUrls[bucket] = [];
+  }
+
+  function formatPhotoCount(count) {
+    if (!form || count <= 0) {
+      return "";
+    }
+    if (count === 1) {
+      return form.getAttribute("data-photo-one") || "";
+    }
+    var tmpl = form.getAttribute("data-photo-many") || "";
+    return tmpl.replace("{n}", String(count));
+  }
+
+  function getBaseReadingSteps() {
+    if (!readingPanel) {
+      return [];
+    }
+    var keys = [
+      "data-step-names",
+      "data-step-strengths",
+      "data-step-frequencies",
+      "data-step-invima"
+    ];
+    var steps = [];
+    for (var i = 0; i < keys.length; i++) {
+      var val = readingPanel.getAttribute(keys[i]);
+      if (val) {
+        steps.push(val);
+      }
+    }
+    return steps;
+  }
+
+  function buildReadingSteps() {
+    var baseSteps = getBaseReadingSteps();
+    var formulaCount = formulaInput && formulaInput.files ? formulaInput.files.length : 0;
+    var boxCount = cajasInput && cajasInput.files ? cajasInput.files.length : 0;
+    var totalPhotos = formulaCount + boxCount;
+    var photoTmpl = readingPanel ? readingPanel.getAttribute("data-step-photo") : "";
+
+    if (totalPhotos <= 1 || !photoTmpl) {
+      return baseSteps;
+    }
+
+    var steps = [];
+    for (var p = 1; p <= totalPhotos; p++) {
+      steps.push(
+        photoTmpl
+          .replace("{i}", String(p))
+          .replace("{total}", String(totalPhotos))
+      );
+    }
+    for (var s = 0; s < baseSteps.length; s++) {
+      steps.push(baseSteps[s]);
+    }
+    return steps;
+  }
+
   function appendReadingLine(text) {
-    if (!statusEl) {
+    if (!statusEl || !text) {
       return;
     }
     var line = document.createElement("p");
     line.className = "reading-line";
     line.textContent = text;
     statusEl.appendChild(line);
-  }
-
-  function buildReadingSteps() {
-    var boxCount = cajasInput && cajasInput.files ? cajasInput.files.length : 0;
-    var totalPhotos = 1 + boxCount;
-    if (totalPhotos <= 1) {
-      return baseReadingSteps.slice();
-    }
-    var steps = [];
-    for (var p = 1; p <= totalPhotos; p++) {
-      steps.push("Leyendo la fórmula… " + p + " de " + totalPhotos + " fotos");
-    }
-    for (var s = 0; s < baseReadingSteps.length; s++) {
-      steps.push(baseReadingSteps[s]);
-    }
-    return steps;
   }
 
   function revealReadingPanel() {
@@ -66,7 +125,7 @@
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       readingPanel.scrollIntoView({
         behavior: reduce ? "auto" : "smooth",
-        block: "start"
+        block: "nearest"
       });
     }
   }
@@ -95,45 +154,60 @@
     }, 1200);
   }
 
-  function setTileSelected(inputEl, selected) {
-    if (!inputEl || typeof inputEl.closest !== "function") {
+  function updateDropzone(inputEl, feedbackEl, thumbsEl, bucket) {
+    var files = inputEl && inputEl.files ? inputEl.files : null;
+    var count = files ? files.length : 0;
+    var dropzone =
+      inputEl && typeof inputEl.closest === "function"
+        ? inputEl.closest(".dropzone")
+        : null;
+
+    if (dropzone) {
+      dropzone.classList.toggle("is-selected", count > 0);
+    }
+
+    if (feedbackEl) {
+      feedbackEl.textContent = formatPhotoCount(count);
+    }
+
+    clearThumbUrls(bucket);
+    if (!thumbsEl) {
       return;
     }
-    var tile = inputEl.closest(".capture-button");
-    if (tile) {
-      tile.classList.toggle("is-selected", selected);
+    thumbsEl.textContent = "";
+
+    if (count === 0 || !canUseObjectUrl()) {
+      return;
+    }
+
+    var shown = Math.min(count, MAX_THUMBS);
+    for (var i = 0; i < shown; i++) {
+      var url = URL.createObjectURL(files[i]);
+      thumbUrls[bucket].push(url);
+      var img = document.createElement("img");
+      img.className = "dropzone-thumb";
+      img.src = url;
+      img.alt = "";
+      thumbsEl.appendChild(img);
+    }
+
+    if (count > MAX_THUMBS) {
+      var more = document.createElement("span");
+      more.className = "dropzone-thumb-more";
+      more.textContent = "+" + (count - MAX_THUMBS);
+      thumbsEl.appendChild(more);
     }
   }
 
-  if (formulaInput && formulaFeedback) {
+  if (formulaInput) {
     formulaInput.addEventListener("change", function () {
-      var hasFile = !!(formulaInput.files && formulaInput.files.length > 0);
-      setTileSelected(formulaInput, hasFile);
-      if (hasFile) {
-        formulaFeedback.textContent = "Seleccionada: " + formulaInput.files[0].name;
-      } else {
-        formulaFeedback.textContent = "";
-      }
+      updateDropzone(formulaInput, formulaFeedback, formulaThumbs, "formula");
     });
   }
 
-  if (cajasInput && cajasFeedback) {
+  if (cajasInput) {
     cajasInput.addEventListener("change", function () {
-      var files = cajasInput.files;
-      var hasFiles = !!(files && files.length > 0);
-      setTileSelected(cajasInput, hasFiles);
-      if (!hasFiles) {
-        cajasFeedback.textContent = "";
-        return;
-      }
-      var names = [];
-      for (var i = 0; i < files.length; i++) {
-        names.push(files[i].name);
-      }
-      cajasFeedback.textContent =
-        files.length === 1
-          ? "1 caja: " + names[0]
-          : files.length + " cajas: " + names.join(", ");
+      updateDropzone(cajasInput, cajasFeedback, cajasThumbs, "cajas");
     });
   }
 
@@ -156,13 +230,7 @@
         chosenFile = cajasInput.files[0];
       }
 
-      if (
-        chosenFile &&
-        readingPreview &&
-        readingThumb &&
-        window.URL &&
-        typeof URL.createObjectURL === "function"
-      ) {
+      if (chosenFile && readingPreview && readingThumb && canUseObjectUrl()) {
         previewUrl = URL.createObjectURL(chosenFile);
         readingThumb.src = previewUrl;
         readingPreview.hidden = false;
@@ -192,8 +260,13 @@
       }
       revealReadingPanel();
 
-      var exampleSteps = ["Leyendo la fórmula de ejemplo…"].concat(baseReadingSteps);
-      startReadingLog(exampleSteps);
+      var exampleFirst = readingPanel
+        ? readingPanel.getAttribute("data-step-example")
+        : "";
+      var steps = exampleFirst
+        ? [exampleFirst].concat(getBaseReadingSteps())
+        : getBaseReadingSteps();
+      startReadingLog(steps);
     });
   }
 

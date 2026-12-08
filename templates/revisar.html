@@ -1,32 +1,56 @@
 {% from "_macros.html" import med_glyph, pill_art %}
-{% from "_steps.html" import steps %}
+{% from "_steps.html" import steps with context %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Revisar su fórmula — MediClaro</title>
+  <title>{{ t("revisar.page_title") }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/revisar.js" defer></script>
 </head>
 <body>
-  <div class="page page--review">
-    <header class="site-header">
-      {{ steps(2) }}
-      <div class="back-row">
-        <a class="back-link" href="/">← Atrás</a>
-      </div>
-      <h1>Revisar su fórmula</h1>
-      <p class="review-lead">Confirme lo que marcamos en amarillo. Nada se programa sin su confirmación.</p>
-      {% if model_used or elapsed_s is not none %}
-      <!-- model: {{ model_used or '' }}{% if model_used and elapsed_s is not none %} · {% endif %}{% if elapsed_s is not none %}{{ "%.1f"|format(elapsed_s) }} s{% endif %} -->
-      {% endif %}
+  <div class="app">
+    <header class="app-bar">
+      <a class="app-brand" href="/">
+        <span class="app-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <circle cx="14" cy="14" r="12" stroke="#1F3FBF" stroke-width="2.5"/>
+            <g transform="rotate(-35 14 14)">
+              <rect x="8" y="10.5" width="12" height="7" rx="3.5" stroke="#1F3FBF" stroke-width="1.8"/>
+              <path d="M14 10.5H11.5A3.5 3.5 0 0 0 11.5 17.5H14V10.5Z" fill="#1F3FBF"/>
+            </g>
+          </svg>
+        </span>
+        <span>{{ t("app.name") }}</span>
+      </a>
+      <span class="lang-chip">{{ lang | upper }}</span>
     </header>
 
-    <main class="review-main">
+    {{ steps(2) }}
+
+    <main class="app-main review-main">
+      <div class="screen-header">
+        <div class="back-row">
+          <a class="btn-ghost back-link" href="/">
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>{{ t("common.back") }}</span>
+          </a>
+        </div>
+        <h1>{{ t("revisar.title") }}</h1>
+        <p class="review-lead">{{ t("revisar.lead") }}</p>
+        {% if model_used or elapsed_s is not none %}
+        <!-- model: {{ model_used or '' }}{% if model_used and elapsed_s is not none %} · {% endif %}{% if elapsed_s is not none %}{{ "%.1f"|format(elapsed_s) }} s{% endif %} -->
+        {% endif %}
+      </div>
+
       {% if alert_message %}
       <div class="error-box" role="alert">
         <p>{{ alert_message }}</p>
@@ -40,58 +64,68 @@
         <input type="hidden" name="elapsed_s" value="{{ elapsed_s if elapsed_s is not none else '' }}">
 
         <div class="review-content">
-          <ol class="formula-list">
+          <ul class="formula-list">
             {% for entry in entries %}
             {% set review_fields = entry.fields | selectattr("needs_review") | list %}
             {% set confirmed_fields = entry.fields | rejectattr("needs_review") | list %}
             <li class="formula-entry">
               <div class="formula-header">
-                <span class="formula-lineno mono">{{ "%02d"|format(entry.line_no) }}</span>
                 {{ pill_art(entry.glyph_index, line_shapes.get(entry.line_no) if line_shapes is defined else None, 44) }}
                 <div class="formula-heading-col">
-                  <h2 class="formula-name">
-                    {% if entry.name_needs_review %}
-                    <mark class="highlighter-swipe">{{ entry.med_label }}</mark>
-                    {% else %}
-                    {{ entry.med_label }}
-                    {% endif %}
-                  </h2>
-                  <div class="formula-stamp-wrap">
+                  <h2 class="formula-name">{{ entry.med_label }}</h2>
+                  <div>
                     {% if entry.verified %}
-                    <span class="stamp stamp--verified">VERIFICADO INVIMA</span>
+                    <span class="badge badge--verified">
+                      <svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                        <path d="M4.5 10.5L8.2 14.2L15.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      <span>{{ t("badge.verified") }}</span>
+                    </span>
                     {% else %}
-                    <span class="stamp stamp--unverified">NO VERIFICADO</span>
+                    <span class="badge badge--unverified">
+                      <svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                        <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="2"/>
+                        <line x1="10" y1="6" x2="10" y2="10.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="10" cy="13.8" r="1.1" fill="currentColor"/>
+                      </svg>
+                      <span>{{ t("badge.unverified") }}</span>
+                    </span>
                     {% endif %}
                   </div>
                 </div>
               </div>
 
               {% if entry.other_flags %}
-              <ul class="flag-list formula-flags">
+              <ul class="flag-list">
                 {% for flag in entry.other_flags %}
                 <li class="flag flag--warn">
-                  <span class="flag-marker" aria-hidden="true">[!]</span>
-                  {{ flag_labels.get(flag, flag) }}
+                  <svg width="13" height="13" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                    <path d="M10 2.8L18 16.8H2L10 2.8Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                    <line x1="10" y1="8.2" x2="10" y2="12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                    <circle cx="10" cy="14.5" r="0.9" fill="currentColor"/>
+                  </svg>
+                  <span>{{ flag_labels.get(flag, flag) }}</span>
                 </li>
                 {% endfor %}
               </ul>
               {% endif %}
 
               {% if review_fields %}
-              <dl class="field-rows field-rows--review">
+              <dl class="field-rows">
                 {% for field in review_fields %}
-                <div class="field-row field-row--review{% if field.checked %} is-confirmed{% endif %}">
+                <div class="field-row--review{% if field.checked %} is-confirmed{% endif %}">
                   <dt class="field-label">
+                    <span class="chip chip--amber">{{ t("revisar.check_chip") }}</span>
                     <label for="f-{{ entry.line_no }}-{{ field.name }}">
-                      <mark class="highlighter-swipe">{{ field.label }}</mark><span class="visually-hidden"> de {{ entry.med_label }}</span>
+                      {{ field.label }}<span class="visually-hidden"> ({{ t("revisar.field_of", field=field.label, med=entry.med_label) }})</span>
                     </label>
                   </dt>
                   <dd class="field-body">
                     <p class="field-reason" id="reason-{{ entry.line_no }}-{{ field.name }}">
-                      <span class="flag-marker" aria-hidden="true">AVISO:</span> {{ field.reason_text }}
+                      <strong>{{ t("revisar.notice_prefix") }}</strong> {{ field.reason_text }}
                     </p>
                     <input
-                      class="ballpoint-input mono"
+                      class="field-input mono"
                       id="f-{{ entry.line_no }}-{{ field.name }}"
                       name="f-{{ entry.line_no }}-{{ field.name }}"
                       type="text"
@@ -110,7 +144,7 @@
                         data-required-check="1"
                         {% if field.checked %}checked{% endif %}
                       >
-                      <span>Está correcto<span class="visually-hidden">: {{ field.label }} de {{ entry.med_label }}</span></span>
+                      <span>{{ t("revisar.confirm_check") }}<span class="visually-hidden">: {{ t("revisar.field_of", field=field.label, med=entry.med_label) }}</span></span>
                     </label>
                   </dd>
                 </div>
@@ -123,24 +157,24 @@
                 {% for field in confirmed_fields %}
                 <div class="field-grid-item">
                   <dt class="field-label">{{ field.label }}</dt>
-                  <dd class="field-body field-value mono">{{ field.value if field.value else "—" }}</dd>
+                  <dd class="field-value mono">{{ field.value if field.value else "—" }}</dd>
                 </div>
                 {% endfor %}
               </dl>
               {% endif %}
             </li>
             {% endfor %}
-          </ol>
+          </ul>
 
           {% if extra_boxes %}
-          <section class="results-section extra-boxes-review" aria-labelledby="heading-extra-boxes">
-            <h2 id="heading-extra-boxes">Cajas sin fórmula</h2>
+          <section class="card results-section" aria-labelledby="heading-extra-boxes">
+            <h2 id="heading-extra-boxes">{{ t("revisar.extra_boxes_heading") }}</h2>
             <ul class="extra-boxes-list">
               {% for box_res in extra_boxes %}
               <li class="extra-box-item">
-                <div class="extra-box-title">
+                <div>
                   <strong>
-                    {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or ("Caja " ~ (box_res.box.image_index + 1)) }}
+                    {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or t("med.box_fallback", n=box_res.box.image_index + 1) }}
                   </strong>
                   {% if box_res.box.strength.value %}
                   <span class="mono">{{ box_res.box.strength.value }}</span>
@@ -148,16 +182,13 @@
                 </div>
                 <ul class="flag-list">
                   {% if box_res.cum is not none %}
-                  <li class="flag flag--ok">VERIFICADO INVIMA</li>
+                  <li class="badge badge--verified stamp--compact">{{ t("badge.verified") }}</li>
                   {% else %}
-                  <li class="flag flag--warn"><span class="flag-marker" aria-hidden="true">[!]</span> NO VERIFICADO</li>
+                  <li class="badge badge--unverified stamp--compact">{{ t("badge.unverified") }}</li>
                   {% endif %}
                   {% for flag in box_res.flags %}
                   {% if flag != "NOT_VERIFIED" %}
-                  <li class="flag flag--warn">
-                    <span class="flag-marker" aria-hidden="true">[!]</span>
-                    {{ flag_labels.get(flag, flag) }}
-                  </li>
+                  <li class="flag flag--warn">{{ flag_labels.get(flag, flag) }}</li>
                   {% endif %}
                   {% endfor %}
                 </ul>
@@ -168,32 +199,51 @@
           {% endif %}
         </div>
 
-        <div class="review-bar">
-          <p id="pending" class="review-pending mono" aria-live="polite">
-            {% if pending_count > 0 %}Faltan {{ pending_count }} por revisar{% else %}Todo revisado{% endif %}
+        <div class="action-bar review-bar">
+          <p
+            id="pending"
+            class="review-pending mono"
+            aria-live="polite"
+            data-pending-template="{{ t('revisar.pending_many', n='{n}') }}"
+            data-done-text="{{ t('revisar.pending_done') }}"
+          >
+            {% if pending_count > 0 %}{{ t("revisar.pending_many", n=pending_count) }}{% else %}{{ t("revisar.pending_done") }}{% endif %}
           </p>
           <button
-            class="submit-button review-submit"
+            class="btn-primary"
             id="review-submit"
             type="submit"
             aria-describedby="pending"
           >
-            Confirmar
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M5 12.5L9.5 17L19 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>{{ t("revisar.submit") }}</span>
           </button>
         </div>
       </form>
       {% else %}
-      <section class="empty-state" aria-label="Sin medicamentos encontrados">
-        <p class="empty-state-title">No encontramos medicamentos en la foto.</p>
-        <p class="empty-state-help">Tome la foto de nuevo con buena luz, de frente y sin sombras.</p>
-        <a class="submit-button link-button" href="/">Tomar otra foto</a>
+      <section class="empty-state" aria-label="{{ t('revisar.empty_label') }}">
+        <p class="empty-state-title">{{ t("revisar.empty_title") }}</p>
+        <p class="empty-state-help">{{ t("revisar.empty_help") }}</p>
+        <a class="btn-primary" href="/">
+          <span class="btn-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+              <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8.3L9.6 4.4A1.5 1.5 0 0 1 10.8 3.8H13.2A1.5 1.5 0 0 1 14.4 4.4L15.7 6H17.5A2.5 2.5 0 0 1 20 8.5V17.5A2.5 2.5 0 0 1 17.5 20H6.5A2.5 2.5 0 0 1 4 17.5V8.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+              <circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.9"/>
+            </svg>
+          </span>
+          <span>{{ t("revisar.empty_cta") }}</span>
+        </a>
       </section>
       {% endif %}
     </main>
 
-    <footer class="site-footer site-footer--split">
-      <p>Información, no consejo médico.</p>
-      <p><a class="action-link" href="/">Nueva fórmula</a></p>
+    <footer class="app-footer">
+      <p>{{ t("footer.disclaimer") }}</p>
+      <p><a class="action-link" href="/">{{ t("footer.new_prescription") }}</a></p>
     </footer>
   </div>
 </body>

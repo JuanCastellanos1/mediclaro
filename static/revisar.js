@@ -7,6 +7,9 @@
     return;
   }
 
+  var pendingTemplate = pendingEl.getAttribute("data-pending-template") || "";
+  var doneText = pendingEl.getAttribute("data-done-text") || "";
+
   var requiredChecks = Array.prototype.slice.call(
     form.querySelectorAll('input[type="checkbox"][data-required-check="1"]')
   );
@@ -28,11 +31,15 @@
     }
 
     if (remaining > 0) {
-      pendingEl.textContent = "Faltan " + remaining + " por revisar";
+      if (pendingTemplate) {
+        pendingEl.textContent = pendingTemplate.replace("{n}", String(remaining));
+      }
       submitBtn.disabled = true;
       submitBtn.setAttribute("aria-disabled", "true");
     } else {
-      pendingEl.textContent = "Todo revisado";
+      if (doneText) {
+        pendingEl.textContent = doneText;
+      }
       submitBtn.disabled = false;
       submitBtn.setAttribute("aria-disabled", "false");
     }

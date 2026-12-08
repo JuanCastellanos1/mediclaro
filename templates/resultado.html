@@ -1,32 +1,75 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Su fórmula — MediClaro</title>
+  <title>{{ t("result.page_title") }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <div class="page page--results">
-    <header class="site-header">
-      <h1>Su fórmula</h1>
+  <div class="app">
+    <header class="app-bar">
+      <a class="app-brand" href="/">
+        <span class="app-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <circle cx="14" cy="14" r="12" stroke="#1F3FBF" stroke-width="2.5"/>
+            <g transform="rotate(-35 14 14)">
+              <rect x="8" y="10.5" width="12" height="7" rx="3.5" stroke="#1F3FBF" stroke-width="1.8"/>
+              <path d="M14 10.5H11.5A3.5 3.5 0 0 0 11.5 17.5H14V10.5Z" fill="#1F3FBF"/>
+            </g>
+          </svg>
+        </span>
+        <span>{{ t("app.name") }}</span>
+      </a>
+
+      <nav class="lang-switch" aria-label="{{ t('lang.switch_label') }}">
+        <a
+          class="lang-option{% if lang == 'es' %} is-active{% endif %}"
+          href="/?lang=es"
+          lang="es"
+          aria-label="{{ t('lang.es_label') }}"
+          {% if lang == 'es' %}aria-current="true"{% endif %}
+        >ES</a>
+        <a
+          class="lang-option{% if lang == 'en' %} is-active{% endif %}"
+          href="/?lang=en"
+          lang="en"
+          aria-label="{{ t('lang.en_label') }}"
+          {% if lang == 'en' %}aria-current="true"{% endif %}
+        >EN</a>
+      </nav>
     </header>
 
-    <main class="results-main">
-      <section class="error-box" role="alert">
-        <p>{{ result.error_message or "No se pudieron leer los datos de la fórmula." }}</p>
-        <p class="error-actions">
-          <a class="action-link" href="/">Volver</a>
-        </p>
+    <main class="status-main">
+      <section class="card status-card" role="alert">
+        <span class="status-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+            <line x1="12" y1="8" x2="12" y2="12.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="16.2" r="1.2" fill="currentColor"/>
+          </svg>
+        </span>
+        <h1 class="status-title">{{ t("result.title") }}</h1>
+        <p class="status-body">{{ result.error_message or t("error.read_formula") }}</p>
+        <div class="status-actions">
+          <a class="btn-primary" href="/">
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M19 12H5M5 12L11 6M5 12L11 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>{{ t("result.back_home") }}</span>
+          </a>
+        </div>
       </section>
     </main>
 
-    <footer class="site-footer site-footer--split">
-      <p>Información, no consejo médico.</p>
-      <p><a class="action-link" href="/">Nueva fórmula</a></p>
+    <footer class="app-footer">
+      <p>{{ t("footer.disclaimer") }}</p>
+      <p><a class="action-link" href="/">{{ t("footer.new_prescription") }}</a></p>
     </footer>
   </div>
 </body>

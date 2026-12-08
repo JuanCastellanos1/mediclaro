@@ -4,7 +4,7 @@
 **Tagline:** One photo of a Colombian prescription and your pill boxes → a schedule you verified, a printable
 pill card, and interaction alerts in plain Spanish.
 
-**Links:** GitHub https://github.com/JuanCastellanos1/mediclaro · Live demo: https://mediclaro.onrender.com (free plan: the first visit after 15 idle minutes takes about a minute) ·
+**Links:** GitHub https://github.com/JuanCastellanos1/mediclaro · Live demo: https://mediclaro.onrender.com (English: https://mediclaro.onrender.com/?lang=en; "Try an example" runs a fictional prescription; free plan: the first visit after 15 idle minutes takes about a minute) ·
 Video: _YouTube link_
 
 ## Inspiration
@@ -15,7 +15,7 @@ are silent: a wrong strength, a dose that drops out of the routine, two medicine
 together without asking.
 
 ## What it does
-Four steps, in Spanish, on a phone:
+Four steps on a phone, in Spanish or English:
 1. **Fotos** – the fórmula plus the boxes.
 2. **Revisar** – every field the AI was unsure of, or that disagrees with the box or with INVIMA's registry, is
    marked; nothing safety-relevant is scheduled until the user confirms it.

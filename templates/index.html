@@ -1,26 +1,64 @@
-{% from "_steps.html" import steps %}
+{% from "_steps.html" import steps with context %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MediClaro</title>
+  <title>{{ t("home.page_title") }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/inicio.js" defer></script>
 </head>
 <body>
-  <div class="page">
-    <header class="site-header site-header--brand">
-      <p class="site-brand">MediClaro</p>
-      {{ steps(1) }}
+  <div class="app">
+    <header class="app-bar">
+      <a class="app-brand" href="/">
+        <span class="app-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <circle cx="14" cy="14" r="12" stroke="#1F3FBF" stroke-width="2.5"/>
+            <g transform="rotate(-35 14 14)">
+              <rect x="8" y="10.5" width="12" height="7" rx="3.5" stroke="#1F3FBF" stroke-width="1.8"/>
+              <path d="M14 10.5H11.5A3.5 3.5 0 0 0 11.5 17.5H14V10.5Z" fill="#1F3FBF"/>
+            </g>
+          </svg>
+        </span>
+        <span>{{ t("app.name") }}</span>
+      </a>
+
+      <nav class="lang-switch" aria-label="{{ t('lang.switch_label') }}">
+        <a
+          class="lang-option{% if lang == 'es' %} is-active{% endif %}"
+          href="/?lang=es"
+          lang="es"
+          aria-label="{{ t('lang.es_label') }}"
+          {% if lang == 'es' %}aria-current="true"{% endif %}
+        >ES</a>
+        <a
+          class="lang-option{% if lang == 'en' %} is-active{% endif %}"
+          href="/?lang=en"
+          lang="en"
+          aria-label="{{ t('lang.en_label') }}"
+          {% if lang == 'en' %}aria-current="true"{% endif %}
+        >EN</a>
+      </nav>
     </header>
 
-    <main class="inicio">
-      <section class="hero">
-        <h1 class="lead">Tome una foto de la fórmula y de las cajas</h1>
+    {{ steps(1) }}
+
+    <main class="app-main inicio">
+      {% if error_message %}
+      <div class="error-box" role="alert">
+        <p>{{ error_message }}</p>
+      </div>
+      {% endif %}
+
+      <section class="card hero-card">
+        <div class="hero-copy">
+          <h1>{{ t("home.title") }}</h1>
+          <p class="hero-subtitle">{{ t("home.subtitle") }}</p>
+        </div>
         <figure class="hero-figure">
           <svg
             class="hero-illustration"
@@ -30,38 +68,32 @@
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
             role="img"
-            aria-label="Una fórmula médica y dos pastillas"
+            aria-label="{{ t('home.illustration_alt') }}"
           >
-            <!-- Fórmula sheet rotated -3deg -->
             <g transform="rotate(-3 102 85)">
-              <rect x="24" y="16" width="156" height="138" rx="2" fill="#F4F1EA" stroke="#1B1B1A" stroke-width="1.5"/>
+              <rect x="24" y="16" width="156" height="138" rx="6" fill="#FFFFFF" stroke="#1B1B1A" stroke-width="1.5"/>
               <line x1="36" y1="40" x2="168" y2="40" stroke="#1F3FBF" stroke-width="2"/>
-              <text x="36" y="34" fill="#1F3FBF" font-family="'IBM Plex Mono', monospace" font-size="11" font-weight="600" letter-spacing="1">FÓRMULA MÉDICA</text>
-              <!-- 3 handwritten-looking prescription lines -->
+              <text x="36" y="34" fill="#1F3FBF" font-family="'IBM Plex Mono', monospace" font-size="11" font-weight="600" letter-spacing="1">{{ t("home.illustration_label") }}</text>
               <path d="M38 62 C52 58, 64 65, 80 61 C94 58, 108 64, 128 60 C138 58, 146 62, 154 61" stroke="#1B1B1A" stroke-width="1.75" stroke-linecap="round"/>
               <path d="M38 82 C54 85, 68 79, 86 83 C102 86, 118 80, 140 83" stroke="#1B1B1A" stroke-width="1.75" stroke-linecap="round"/>
               <path d="M38 102 C50 99, 64 105, 78 101 C90 98, 102 103, 116 101" stroke="#1B1B1A" stroke-width="1.75" stroke-linecap="round"/>
-              <!-- Faint ruled lines -->
-              <line x1="36" y1="70" x2="166" y2="70" stroke="#CFC8B8" stroke-width="1"/>
-              <line x1="36" y1="90" x2="166" y2="90" stroke="#CFC8B8" stroke-width="1"/>
-              <line x1="36" y1="110" x2="166" y2="110" stroke="#CFC8B8" stroke-width="1"/>
-              <!-- Rubber stamp INVIMA in cobalt -->
+              <line x1="36" y1="70" x2="166" y2="70" stroke="#E4DFD5" stroke-width="1"/>
+              <line x1="36" y1="90" x2="166" y2="90" stroke="#E4DFD5" stroke-width="1"/>
+              <line x1="36" y1="110" x2="166" y2="110" stroke="#E4DFD5" stroke-width="1"/>
               <g transform="rotate(-6 135 130)">
-                <rect x="104" y="119" width="60" height="20" rx="1.5" fill="#F4F1EA" stroke="#1F3FBF" stroke-width="1.5"/>
+                <rect x="104" y="119" width="60" height="20" rx="4" fill="#E9EDFB" stroke="#1F3FBF" stroke-width="1.5"/>
                 <text x="134" y="133" text-anchor="middle" fill="#1F3FBF" font-family="'IBM Plex Mono', monospace" font-size="10" font-weight="600" letter-spacing="1.2">INVIMA</text>
               </g>
             </g>
 
-            <!-- Capsule pill (med-0 pigment) -->
             <g transform="rotate(-14 248 58)">
               <path d="M248 44H226A14 14 0 0 0 226 72H248V44Z" fill="#1F5C8B"/>
-              <path d="M248 44H270A14 14 0 0 1 270 72H248V44Z" fill="#F4F1EA"/>
+              <path d="M248 44H270A14 14 0 0 1 270 72H248V44Z" fill="#FFFFFF"/>
               <rect x="212" y="44" width="72" height="28" rx="14" stroke="#1F5C8B" stroke-width="2"/>
               <line x1="248" y1="44" x2="248" y2="72" stroke="#1F5C8B" stroke-width="2"/>
-              <circle cx="230" cy="58" r="4.5" fill="#F4F1EA"/>
+              <circle cx="230" cy="58" r="4.5" fill="#FFFFFF"/>
             </g>
 
-            <!-- Round tablet (med-1 pigment) -->
             <g transform="translate(222 96)">
               <circle cx="28" cy="28" r="24" fill="#2F6F4E" fill-opacity="0.18" stroke="#2F6F4E" stroke-width="2"/>
               <line x1="7" y1="28" x2="17" y2="28" stroke="#2F6F4E" stroke-width="1.5"/>
@@ -72,132 +104,193 @@
         </figure>
       </section>
 
-      <section class="how-it-works" aria-labelledby="heading-how">
-        <h2 id="heading-how" class="how-heading">Cómo funciona</h2>
-        <ol class="how-steps">
-          <li class="how-step">
-            <span class="how-num mono" aria-hidden="true">1</span>
-            <span class="how-text">Foto de la fórmula y las cajas</span>
-          </li>
-          <li class="how-step">
-            <span class="how-num mono" aria-hidden="true">2</span>
-            <span class="how-text">Usted revisa lo que leímos</span>
-          </li>
-          <li class="how-step">
-            <span class="how-num mono" aria-hidden="true">3</span>
-            <span class="how-text">Su horario y las alertas</span>
-          </li>
-        </ol>
-      </section>
-
-      {% if error_message %}
-      <div class="error-box" role="alert">
-        <p>{{ error_message }}</p>
-      </div>
-      {% endif %}
-
       <form
         class="upload-form"
         id="upload-form"
         method="post"
         action="/analizar"
         enctype="multipart/form-data"
+        data-photo-one="{{ t('home.photo_one') }}"
+        data-photo-many="{{ t('home.photo_many', n='{n}') }}"
       >
-        <div class="capture-actions">
-          <div class="capture-field">
-            <label class="capture-button capture-button--formula">
-              <span class="capture-icon" aria-hidden="true">
-                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                  <rect x="6" y="4" width="20" height="24" rx="1.5" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="10" y1="10" x2="22" y2="10" stroke="currentColor" stroke-width="1.75"/>
-                  <line x1="10" y1="15" x2="22" y2="15" stroke="currentColor" stroke-width="1.5"/>
-                  <line x1="10" y1="20" x2="17" y2="20" stroke="currentColor" stroke-width="1.5"/>
+        <div class="dropzone-grid">
+          <label class="dropzone dropzone--formula" for="input-formula">
+            <span class="dropzone-row">
+              <span class="dropzone-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <rect x="4" y="3" width="16" height="18" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+                  <line x1="8" y1="8.5" x2="16" y2="8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  <line x1="8" y1="12.5" x2="16" y2="12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <line x1="8" y1="16.5" x2="13" y2="16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
                 </svg>
               </span>
-              <span class="capture-copy">
-                <span class="capture-kicker mono" aria-hidden="true">FÓRMULA · RECETA</span>
-                <span class="capture-title">Foto de la fórmula</span>
+              <span class="dropzone-copy">
+                <span class="dropzone-title">{{ t("home.formula_title") }}</span>
+                <span class="dropzone-hint">{{ t("home.formula_hint") }}</span>
               </span>
-              <span class="capture-check" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                  <path d="M4 10.5L8 14.5L16 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>
-                </svg>
+              <span class="dropzone-status">
+                <span class="dropzone-feedback" id="formula-feedback" aria-live="polite"></span>
+                <span class="dropzone-check" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                    <path d="M4.5 10.5L8.2 14.2L15.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
               </span>
-              <input
-                class="visually-hidden"
-                id="input-formula"
-                type="file"
-                name="formula"
-                accept="image/*"
-                capture="environment"
-              >
-            </label>
-            <p class="file-feedback mono" id="formula-feedback" aria-live="polite"></p>
-          </div>
+            </span>
+            <span class="dropzone-thumbs" id="formula-thumbs" aria-hidden="true"></span>
+            <input
+              class="visually-hidden"
+              id="input-formula"
+              type="file"
+              name="formula"
+              accept="image/*"
+              capture="environment"
+            >
+          </label>
 
-          <div class="capture-field">
-            <label class="capture-button capture-button--cajas">
-              <span class="capture-icon" aria-hidden="true">
-                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                  <polygon points="16,4 27,10 16,16 5,10" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
-                  <polyline points="5,10 5,22 16,28 27,22 27,10" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
-                  <line x1="16" y1="16" x2="16" y2="28" stroke="currentColor" stroke-width="1.75"/>
+          <label class="dropzone dropzone--cajas" for="input-cajas">
+            <span class="dropzone-row">
+              <span class="dropzone-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <polygon points="12,3 20.5,7.5 12,12 3.5,7.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                  <polyline points="3.5,7.5 3.5,16.5 12,21 20.5,16.5 20.5,7.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                  <line x1="12" y1="12" x2="12" y2="21" stroke="currentColor" stroke-width="1.8"/>
                 </svg>
               </span>
-              <span class="capture-copy">
-                <span class="capture-kicker mono" aria-hidden="true">CAJAS · EMPAQUES</span>
-                <span class="capture-title">Fotos de las cajas</span>
+              <span class="dropzone-copy">
+                <span class="dropzone-title">{{ t("home.cajas_title") }}</span>
+                <span class="dropzone-hint">{{ t("home.cajas_hint") }}</span>
               </span>
-              <span class="capture-check" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                  <path d="M4 10.5L8 14.5L16 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>
-                </svg>
+              <span class="dropzone-status">
+                <span class="dropzone-feedback" id="cajas-feedback" aria-live="polite"></span>
+                <span class="dropzone-check" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                    <path d="M4.5 10.5L8.2 14.2L15.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
               </span>
-              <input
-                class="visually-hidden"
-                id="input-cajas"
-                type="file"
-                name="cajas"
-                accept="image/*"
-                capture="environment"
-                multiple
-              >
-            </label>
-            <p class="file-feedback mono" id="cajas-feedback" aria-live="polite"></p>
-          </div>
+            </span>
+            <span class="dropzone-thumbs" id="cajas-thumbs" aria-hidden="true"></span>
+            <input
+              class="visually-hidden"
+              id="input-cajas"
+              type="file"
+              name="cajas"
+              accept="image/*"
+              capture="environment"
+              multiple
+            >
+          </label>
         </div>
 
-        <div class="sticky-bar">
-          <button class="submit-button" id="submit-button" type="submit">
-            Leer fórmula
+        <div class="action-bar">
+          <button class="btn-primary" id="submit-button" type="submit">
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8.3L9.6 4.4A1.5 1.5 0 0 1 10.8 3.8H13.2A1.5 1.5 0 0 1 14.4 4.4L15.7 6H17.5A2.5 2.5 0 0 1 20 8.5V17.5A2.5 2.5 0 0 1 17.5 20H6.5A2.5 2.5 0 0 1 4 17.5V8.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                <circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.9"/>
+              </svg>
+            </span>
+            <span>{{ t("home.submit") }}</span>
           </button>
         </div>
       </form>
 
-      <section class="reading-panel" id="reading-panel" hidden aria-label="Leyendo su fórmula">
-        <div class="reading-preview" id="reading-preview" hidden>
-          <img class="reading-thumb" id="reading-thumb" alt="Vista previa de la foto enviada">
-          <div class="scanning-rule" aria-hidden="true"></div>
+      <section
+        class="card reading-panel"
+        id="reading-panel"
+        hidden
+        aria-label="{{ t('home.reading_label') }}"
+        data-step-names="{{ t('home.reading_step_names') }}"
+        data-step-strengths="{{ t('home.reading_step_strengths') }}"
+        data-step-frequencies="{{ t('home.reading_step_frequencies') }}"
+        data-step-invima="{{ t('home.reading_step_invima') }}"
+        data-step-photo="{{ t('home.reading_step_photo', i='{i}', total='{total}') }}"
+        data-step-example="{{ t('home.reading_step_example') }}"
+      >
+        <div class="reading-header">
+          <div class="reading-preview" id="reading-preview" hidden>
+            <img class="reading-thumb" id="reading-thumb" alt="{{ t('home.reading_preview_alt') }}">
+          </div>
+          <p class="reading-title">{{ t("home.reading_title") }}</p>
+        </div>
+        <div class="reading-bar-track" aria-hidden="true">
+          <div class="reading-bar-fill"></div>
         </div>
         <div class="reading-log mono" id="form-status" aria-live="polite"></div>
       </section>
 
-      <div class="or-divider" aria-hidden="true">
-        <span>o</span>
-      </div>
-
       <form class="example-form" id="example-form" method="post" action="/ejemplo">
-        <button class="example-button" id="example-button" type="submit">Probar con un ejemplo <span aria-hidden="true">→</span></button>
-        <p class="example-note">Usa una fórmula ficticia con warfarina e ibuprofeno y dos cajas.</p>
+        <button class="example-card" id="example-button" type="submit">
+          <span class="example-card-copy">
+            <span class="example-card-title">{{ t("home.example_title") }}</span>
+            <span class="example-card-note">{{ t("home.example_note") }}</span>
+          </span>
+          <span class="example-card-chevron" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+              <path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </button>
       </form>
 
-      <aside class="paper-strip" aria-label="Privacidad de sus fotos">
-        <p>MediClaro no guarda sus fotos. Para leerlas se envían a Google Gemini en su versión gratuita, y Google puede usarlas para mejorar sus servicios. Use fórmulas de prueba o tape su nombre y documento antes de tomar la foto.</p>
+      <section class="how-section" aria-labelledby="heading-how">
+        <h2 id="heading-how" class="how-heading">{{ t("home.how_heading") }}</h2>
+        <ul class="how-cards">
+          <li class="how-card">
+            <span class="how-card-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8.3L9.6 4.4A1.5 1.5 0 0 1 10.8 3.8H13.2A1.5 1.5 0 0 1 14.4 4.4L15.7 6H17.5A2.5 2.5 0 0 1 20 8.5V17.5A2.5 2.5 0 0 1 17.5 20H6.5A2.5 2.5 0 0 1 4 17.5V8.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                <circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.8"/>
+              </svg>
+            </span>
+            <div class="how-card-body">
+              <span class="how-card-title">{{ t("home.how_1_title") }}</span>
+              <p class="how-card-text">{{ t("home.how_1_text") }}</p>
+            </div>
+          </li>
+          <li class="how-card">
+            <span class="how-card-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M8.5 12.2L10.9 14.6L15.8 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <div class="how-card-body">
+              <span class="how-card-title">{{ t("home.how_2_title") }}</span>
+              <p class="how-card-text">{{ t("home.how_2_text") }}</p>
+            </div>
+          </li>
+          <li class="how-card">
+            <span class="how-card-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                <rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+                <line x1="3.5" y1="10" x2="20.5" y2="10" stroke="currentColor" stroke-width="1.8"/>
+                <line x1="8" y1="3" x2="8" y2="6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <line x1="16" y1="3" x2="16" y2="6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div class="how-card-body">
+              <span class="how-card-title">{{ t("home.how_3_title") }}</span>
+              <p class="how-card-text">{{ t("home.how_3_text") }}</p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <aside class="privacy-card" aria-label="{{ t('home.privacy_label') }}">
+        <span class="privacy-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <rect x="5" y="10.5" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8.5 10.5V7.5A3.5 3.5 0 0 1 15.5 7.5V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <p>{{ t("home.privacy_text") }}</p>
       </aside>
     </main>
 
-    <footer class="site-footer">
-      <p>Información, no consejo médico.</p>
+    <footer class="app-footer">
+      <p>{{ t("footer.disclaimer") }}</p>
     </footer>
   </div>
 </body>

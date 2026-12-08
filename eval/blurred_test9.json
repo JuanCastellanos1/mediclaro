@@ -1,0 +1,14 @@
+{
+  "_note": "The 9 blurred images of the core30 test split, for the 3.8 Flash vs 3.5 Flash Lite comparison (free-tier quota allows ~9 reads of 3.8 Flash per day with a demo reserve).",
+  "test": [
+    "box_02_blur.jpg",
+    "box_05_blur.jpg",
+    "box_08_blur.jpg",
+    "box_09_blur.jpg",
+    "box_13_blur.jpg",
+    "rx_print_01_blur.jpg",
+    "rx_print_04_blur.jpg",
+    "rx_hand_02_blur.jpg",
+    "rx_hand_05_blur.jpg"
+  ]
+}

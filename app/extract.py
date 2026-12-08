@@ -41,8 +41,7 @@ FALLBACK_MODELS = [
     "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-2.5-flash",
-]
+]  # gemini-2.5-flash is listed but returned 404 for this key on 2026-12-08
 
 USER_ERROR_MESSAGE = "No pudimos leer esta imagen, intente de nuevo"
 QUOTA_EXHAUSTED_MESSAGE = (

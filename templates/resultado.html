@@ -111,6 +111,95 @@
       </section>
       {% endif %}
 
+      {% if interactions_checked %}
+      <section class="results-section" aria-labelledby="heading-alertas">
+        <h2 id="heading-alertas">Alertas entre sus medicamentos</h2>
+        {% if alerts %}
+        <div class="alert-list">
+          {% for alert in alerts %}
+          {% set level_slug = alert.level | lower %}
+          {% set icon_text = "!!" if alert.level == "Major" else ("!" if alert.level == "Moderate" else "i") %}
+          <article class="alert-card alert-card--{{ level_slug }}">
+            <header class="alert-header alert-header--{{ level_slug }}">
+              <span class="alert-icon" aria-hidden="true">{{ icon_text }}</span>
+              <span class="alert-level">{{ alert.level_es }}</span>
+            </header>
+            <div class="alert-body">
+              <p class="alert-pair">
+                <span class="alert-med">
+                  {% if alert.a_glyph_index is not none %}
+                  {{ med_glyph(alert.a_glyph_index, 22) }}
+                  {% endif %}
+                  <strong>{{ alert.a_label }}</strong>
+                </span>
+                <span class="alert-plus" aria-hidden="true">+</span>
+                <span class="alert-med">
+                  {% if alert.b_glyph_index is not none %}
+                  {{ med_glyph(alert.b_glyph_index, 22) }}
+                  {% endif %}
+                  <strong>{{ alert.b_label }}</strong>
+                </span>
+              </p>
+
+              {% if alert.que_pasa %}
+              <div class="alert-fda">
+                <p class="alert-fda-label">Según la etiqueta oficial (FDA, EE. UU.):</p>
+                <p class="alert-fda-text">{{ alert.que_pasa }}</p>
+                {% if alert.que_hacer %}
+                <p class="alert-fda-action">{{ alert.que_hacer }}</p>
+                {% endif %}
+                {% if alert.dailymed_url %}
+                <p class="alert-fda-link">
+                  <a class="action-link" href="{{ alert.dailymed_url }}" target="_blank" rel="noopener noreferrer">Ver la etiqueta en DailyMed</a>
+                </p>
+                {% endif %}
+                {% if alert.quotes %}
+                <details class="alert-quotes">
+                  <summary>Ver texto original (inglés)</summary>
+                  {% for quote in alert.quotes %}
+                  <blockquote lang="en">{{ quote }}</blockquote>
+                  {% endfor %}
+                </details>
+                {% endif %}
+              </div>
+              {% endif %}
+
+              {% if alert.text_es %}
+              <p class="alert-base">{{ alert.text_es }}</p>
+              {% endif %}
+            </div>
+            <footer class="alert-footer">
+              <p class="alert-source">Fuente de la clasificación: DDInter 2.0 (CC BY-NC-SA 4.0)</p>
+              <p class="alert-pharmacist">Pregúntele a su farmacéutico o médico antes de cambiar algo.</p>
+            </footer>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="alerts-empty">
+          No encontramos interacciones registradas en DDInter entre estos medicamentos. Esto no significa que la combinación sea segura: pregúntele a su farmacéutico.
+        </p>
+        {% endif %}
+
+        {% if unclassified %}
+        <div class="alerts-meta">
+          <p class="alerts-meta-label">Combinaciones registradas sin clasificar:</p>
+          <ul class="alerts-meta-list">
+            {% for pair_text in unclassified %}
+            <li>{{ pair_text }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if not_found_labels %}
+        <p class="alerts-meta">
+          No pudimos revisar: {{ not_found_labels | join(", ") }}.
+        </p>
+        {% endif %}
+      </section>
+      {% endif %}
+
       <section class="results-section" aria-labelledby="heading-pastillero">
         <h2 id="heading-pastillero">Pastillero de hoy</h2>
         <div class="pastillero">

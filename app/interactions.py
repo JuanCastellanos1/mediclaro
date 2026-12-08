@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -28,6 +29,11 @@ PHARMACIST = "Pregúntele a su farmacéutico o médico antes de cambiar algo."
 
 _ALIASES_PATH = str(Path(__file__).resolve().parent.parent / "data" / "aliases.csv")
 _LEVEL_PRIORITY = {"Major": 0, "Moderate": 1, "Minor": 2, "Unknown": 3}
+
+
+def _strip_accents(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
 @lru_cache(maxsize=None)
@@ -186,14 +192,29 @@ def find_interactions(
 
 
 def explanation_is_grounded(text: str, report: InteractionReport) -> bool:
-    """Reject names from the DDInter catalog that are absent from the reported pairs."""
+    """Reject DDInter English and Spanish alias drug names absent from the reported pairs."""
+    norm_text = _strip_accents(text).casefold()
     allowed_names = {
-        name.casefold()
+        _strip_accents(name).casefold()
         for pair in (*report.alerts, *report.unclassified)
         for name in (pair.drug_a, pair.drug_b)
     }
+
+    forbidden_names: set[str] = set()
+    for name in report._drug_names:
+        if not name:
+            continue
+        norm_name = _strip_accents(name).casefold()
+        if norm_name not in allowed_names:
+            forbidden_names.add(norm_name)
+
+    for es_key, ddinter_name in load_aliases().items():
+        if not es_key or not ddinter_name:
+            continue
+        if _strip_accents(ddinter_name).casefold() not in allowed_names:
+            forbidden_names.add(_strip_accents(es_key).casefold())
+
     return not any(
-        re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.IGNORECASE)
-        for name in report._drug_names
-        if name and name.casefold() not in allowed_names
+        re.search(rf"(?<!\w){re.escape(name)}(?!\w)", norm_text)
+        for name in forbidden_names
     )

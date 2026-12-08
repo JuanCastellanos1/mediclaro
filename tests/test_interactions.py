@@ -193,6 +193,33 @@ def test_explanation_is_grounded_in_reported_drug_names(conn):
     assert explanation_is_grounded("Warfarin e ibuprofen. Texto: xMetforminx.", report)
 
 
+def test_explanation_is_grounded_catches_spanish_names_and_accents(conn):
+    warfarin = Medicine("Warfarina", 1, "warfarina")
+    ibuprofen = Medicine("Ibuprofeno", 2, "ibuprofeno")
+    report = find_interactions(conn, [warfarin, ibuprofen])
+
+    assert explanation_is_grounded(
+        "Tomar warfarina con ibuprofeno aumenta el riesgo de sangrado.",
+        report,
+    )
+    assert not explanation_is_grounded(
+        "Tomar warfarina con Metformina puede causar problemas.",
+        report,
+    )
+    assert not explanation_is_grounded(
+        "Evite combinarlo con Losartán sin consultar.",
+        report,
+    )
+    assert not explanation_is_grounded(
+        "También interactúa con ácido acetilsalicílico.",
+        report,
+    )
+    assert explanation_is_grounded(
+        "Warfarina e ibuprofeno. Texto inventado: xMetforminax.",
+        report,
+    )
+
+
 @pytest.mark.skipif(not Path("data/mediclaro.db").exists(), reason="DDInter database unavailable")
 def test_extraction_spec_pairs_in_real_db():
     uri = Path("data/mediclaro.db").resolve().as_uri()

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -14,11 +16,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from app import db, pipeline, review
+from app import db, explain, fda, interactions, pipeline, review
 from app.extract import ImageInput
 from app.match import Reconciliation, reconcile
 from app.schedule import BOGOTA
 from app.schemas import ExtractionResult
+
+logger = logging.getLogger("mediclaro.main")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -26,6 +30,7 @@ MAX_IMAGES = 10
 MAX_TOTAL_BYTES = 60 * 1024 * 1024
 MAX_EXTRACTION_JSON_CHARS = 200_000
 _READ_CHUNK_SIZE = 65536
+_INTERACTION_DEADLINE_S = 12.0
 
 FLAG_LABELS: dict[str, str] = {
     "NOT_VERIFIED": "No verificado en INVIMA",
@@ -127,6 +132,63 @@ def _finish_pipeline_sync(
         return pipeline.finish(extraction, conn, model_used, elapsed_s)
     finally:
         conn.close()
+
+
+def _check_interactions_sync(
+    reconciliation: Reconciliation,
+) -> tuple[
+    interactions.InteractionReport,
+    dict[str, tuple[list[str], fda.LabelInfo | None]],
+    dict[str, tuple[str, str]],
+]:
+    conn = db.connect()
+    try:
+        medicines = interactions.medicines_from(reconciliation)
+        report = interactions.find_interactions(conn, medicines)
+    finally:
+        conn.close()
+
+    deadline = time.monotonic() + _INTERACTION_DEADLINE_S
+    quotes_by_id: dict[str, tuple[list[str], fda.LabelInfo | None]] = {}
+    explain_input: list[dict[str, Any]] = []
+
+    for idx, alert in enumerate(report.alerts):
+        pair_id = str(idx)
+        try:
+            quotes, label_info = fda.quotes_for_pair(
+                alert.drug_a,
+                alert.drug_b,
+                deadline=deadline,
+            )
+        except Exception as exc:
+            logger.warning(
+                "openFDA lookup failed for %s + %s: %s",
+                alert.drug_a,
+                alert.drug_b,
+                exc,
+            )
+            quotes, label_info = [], None
+
+        quotes_by_id[pair_id] = (quotes, label_info)
+        if quotes:
+            explain_input.append(
+                {
+                    "pair_id": pair_id,
+                    "medicamento_a": alert.a.label,
+                    "medicamento_b": alert.b.label,
+                    "citas": quotes,
+                }
+            )
+
+    explanations: dict[str, tuple[str, str]] = {}
+    if explain_input:
+        try:
+            explanations = explain.explain_pairs(explain_input, report)
+        except Exception as exc:
+            logger.warning("Interaction explanation failed: %s", exc)
+            explanations = {}
+
+    return report, quotes_by_id, explanations
 
 
 def _line_index_map(reconciliation: Reconciliation | None) -> dict[int, int]:
@@ -234,7 +296,17 @@ def _build_revisar_context(
     }
 
 
-def _build_resultado_context(result: pipeline.RunResult) -> dict[str, Any]:
+def _build_resultado_context(
+    result: pipeline.RunResult,
+    interaction_data: (
+        tuple[
+            interactions.InteractionReport,
+            dict[str, tuple[list[str], fda.LabelInfo | None]],
+            dict[str, tuple[str, str]],
+        ]
+        | None
+    ) = None,
+) -> dict[str, Any]:
     slots: list[dict[str, Any]] = []
     prn_items: list[dict[str, Any]] = []
     unscheduled_review_names: list[str] = []
@@ -297,6 +369,59 @@ def _build_resultado_context(result: pipeline.RunResult) -> dict[str, Any]:
             [line_res.line for line_res in result.reconciliation.lines]
         )
 
+    alerts_ctx: list[dict[str, Any]] = []
+    unclassified_ctx: list[str] = []
+    not_found_labels: list[str] = []
+    interactions_checked = False
+
+    if interaction_data is not None:
+        report, quotes_by_id, explanations = interaction_data
+        interactions_checked = True
+        for idx, alert in enumerate(report.alerts):
+            pair_id = str(idx)
+            quotes, label_info = quotes_by_id.get(pair_id, ([], None))
+            exp = explanations.get(pair_id)
+            que_pasa, que_hacer = exp if exp is not None else (None, None)
+            a_glyph_index = (
+                line_index_map.get(alert.a.line_no)
+                if alert.a.line_no is not None
+                else None
+            )
+            b_glyph_index = (
+                line_index_map.get(alert.b.line_no)
+                if alert.b.line_no is not None
+                else None
+            )
+            dailymed = (
+                fda.dailymed_url(label_info.set_id)
+                if label_info is not None and label_info.set_id
+                else None
+            )
+            alerts_ctx.append(
+                {
+                    "level": alert.level,
+                    "level_es": alert.level_es,
+                    "text_es": alert.text_es,
+                    "a_label": alert.a.label,
+                    "b_label": alert.b.label,
+                    "a_glyph_index": a_glyph_index,
+                    "b_glyph_index": b_glyph_index,
+                    "drug_a": alert.drug_a,
+                    "drug_b": alert.drug_b,
+                    "que_pasa": que_pasa,
+                    "que_hacer": que_hacer,
+                    "quotes": quotes,
+                    "dailymed_url": dailymed,
+                    "fda_generic_name": (
+                        label_info.generic_name if label_info is not None else None
+                    ),
+                }
+            )
+        unclassified_ctx = [
+            f"{item.a.label} + {item.b.label}" for item in report.unclassified
+        ]
+        not_found_labels = [med.label for med in report.not_found]
+
     return {
         "result": result,
         "flag_labels": FLAG_LABELS,
@@ -305,6 +430,10 @@ def _build_resultado_context(result: pipeline.RunResult) -> dict[str, Any]:
         "unscheduled_review_names": unscheduled_review_names,
         "lines_json": lines_json,
         "line_index_map": line_index_map,
+        "alerts": alerts_ctx,
+        "unclassified": unclassified_ctx,
+        "not_found_labels": not_found_labels,
+        "interactions_checked": interactions_checked,
     }
 
 
@@ -536,7 +665,18 @@ async def confirmar(request: Request):
     result = await run_in_threadpool(
         _finish_pipeline_sync, edited_extraction, model_used, elapsed_s
     )
-    context = _build_resultado_context(result)
+
+    interaction_data = None
+    if result.reconciliation is not None:
+        try:
+            interaction_data = await run_in_threadpool(
+                _check_interactions_sync, result.reconciliation
+            )
+        except Exception as exc:
+            logger.warning("Interaction check failed during /confirmar: %s", exc)
+            interaction_data = None
+
+    context = _build_resultado_context(result, interaction_data=interaction_data)
     return templates.TemplateResponse(
         request=request,
         name="resultado.html",

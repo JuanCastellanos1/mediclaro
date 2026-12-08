@@ -88,6 +88,12 @@
 
       if (readingPanel) {
         readingPanel.hidden = false;
+        // On a phone the panel opens below the fold: bring it into view so the
+        // user sees that the photo is being read.
+        if (typeof readingPanel.scrollIntoView === "function") {
+          var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          readingPanel.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        }
       }
 
       clearPreviewUrl();

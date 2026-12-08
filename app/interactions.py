@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+import csv
+import re
+import sqlite3
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from functools import lru_cache
+from itertools import combinations, product
+from pathlib import Path
+
+from app.match import Reconciliation, ingredient_key
+
+LEVEL_ES = {"Major": "GRAVE", "Moderate": "MODERADA", "Minor": "LEVE"}
+LEVEL_TEXT_ES = {
+    "Major": (
+        "DDInter clasifica esta combinación como GRAVE. No deje de tomar ni cambie "
+        "ningún medicamento por su cuenta: consulte hoy a su médico o farmacéutico."
+    ),
+    "Moderate": (
+        "DDInter clasifica esta combinación como MODERADA. Pregunte a su médico o "
+        "farmacéutico si debe vigilar algo."
+    ),
+    "Minor": "DDInter clasifica esta combinación como LEVE. Coméntela en su próxima consulta.",
+}
+SOURCE = "DDInter 2.0 (CC BY-NC-SA 4.0)"
+PHARMACIST = "Pregúntele a su farmacéutico o médico antes de cambiar algo."
+
+_ALIASES_PATH = str(Path(__file__).resolve().parent.parent / "data" / "aliases.csv")
+_LEVEL_PRIORITY = {"Major": 0, "Moderate": 1, "Minor": 2, "Unknown": 3}
+
+
+@lru_cache(maxsize=None)
+def load_aliases(path: str = _ALIASES_PATH) -> dict[str, str]:
+    with open(path, encoding="utf-8-sig", newline="") as aliases_file:
+        return {
+            row["es_key"]: row["ddinter_name"] for row in csv.DictReader(aliases_file)
+        }
+
+
+def resolve_ddinter(
+    conn: sqlite3.Connection, ingredient: str | None
+) -> list[tuple[str, str]]:
+    key = ingredient_key(ingredient)
+    if not key:
+        return []
+
+    aliases = load_aliases()
+    names_by_id: dict[str, str] = {}
+    for part in key.split(" + "):
+        alias = aliases.get(part)
+        if alias is not None:
+            rows = conn.execute(
+                "SELECT ddinter_id, name FROM ddinter_drug "
+                "WHERE lower(name) = ? ORDER BY ddinter_id",
+                (alias.lower(),),
+            )
+        else:
+            rows = conn.execute(
+                "SELECT ddinter_id, name FROM ddinter_drug "
+                "WHERE name_norm = ? ORDER BY ddinter_id",
+                (part,),
+            )
+        for ddinter_id, name in rows:
+            names_by_id.setdefault(ddinter_id, name)
+    return list(names_by_id.items())
+
+
+@dataclass
+class Medicine:
+    label: str
+    line_no: int | None
+    ingredient: str | None
+
+
+def medicines_from(reconciliation: Reconciliation) -> list[Medicine]:
+    medicines: list[Medicine] = []
+    for result in reconciliation.lines:
+        line = result.line
+        name = line.name_as_written.value
+        active = line.active_ingredient.value
+        ingredient = result.cum.principioactivo if result.cum is not None else active or name
+        medicines.append(
+            Medicine(
+                label=name or active or f"Línea {line.line_no}",
+                line_no=line.line_no,
+                ingredient=ingredient,
+            )
+        )
+
+    for result in reconciliation.extra_boxes:
+        box = result.box
+        active = box.active_ingredient.value
+        medicines.append(
+            Medicine(
+                label=box.brand_name.value or active or f"Caja {box.image_index + 1}",
+                line_no=None,
+                ingredient=result.cum.principioactivo if result.cum is not None else active,
+            )
+        )
+    return medicines
+
+
+@dataclass
+class Interaction:
+    a: Medicine
+    b: Medicine
+    drug_a: str
+    drug_b: str
+    level: str
+    level_es: str | None
+    text_es: str | None
+
+
+@dataclass
+class InteractionReport:
+    alerts: list[Interaction]
+    unclassified: list[Interaction]
+    not_found: list[Medicine]
+    checked_pairs: int
+    _drug_names: frozenset[str] = field(
+        default_factory=frozenset, repr=False, compare=False, kw_only=True
+    )
+
+
+def _strongest_interaction(
+    conn: sqlite3.Connection,
+    a: Medicine,
+    drugs_a: list[tuple[str, str]],
+    b: Medicine,
+    drugs_b: list[tuple[str, str]],
+) -> Interaction | None:
+    strongest: Interaction | None = None
+    for (id_a, drug_a), (id_b, drug_b) in product(drugs_a, drugs_b):
+        if id_a == id_b:
+            continue
+        row = conn.execute(
+            "SELECT level FROM ddinter WHERE id_a = ? AND id_b = ?",
+            sorted((id_a, id_b)),
+        ).fetchone()
+        if row is None:
+            continue
+        level = row[0]
+        if strongest is None or _LEVEL_PRIORITY[level] < _LEVEL_PRIORITY[strongest.level]:
+            strongest = Interaction(
+                a, b, drug_a, drug_b, level, LEVEL_ES.get(level), LEVEL_TEXT_ES.get(level)
+            )
+    return strongest
+
+
+def find_interactions(
+    conn: sqlite3.Connection, medicines: Iterable[Medicine]
+) -> InteractionReport:
+    """Check each distinct pair of resolved medicines and keep its strongest DDInter hit."""
+    resolved: dict[frozenset[str], tuple[Medicine, list[tuple[str, str]]]] = {}
+    not_found: list[Medicine] = []
+    for medicine in medicines:
+        drugs = resolve_ddinter(conn, medicine.ingredient)
+        if not drugs:
+            not_found.append(medicine)
+            continue
+        ids = frozenset(drug_id for drug_id, _ in drugs)
+        previous = resolved.get(ids)
+        if previous is None or (previous[0].line_no is None and medicine.line_no is not None):
+            resolved[ids] = (medicine, drugs)
+
+    alerts: list[Interaction] = []
+    unclassified: list[Interaction] = []
+    checked_pairs = 0
+    for (a, drugs_a), (b, drugs_b) in combinations(resolved.values(), 2):
+        checked_pairs += 1
+        interaction = _strongest_interaction(conn, a, drugs_a, b, drugs_b)
+        if interaction is None:
+            continue
+        if interaction.level == "Unknown":
+            unclassified.append(interaction)
+        else:
+            alerts.append(interaction)
+
+    alerts.sort(key=lambda alert: (_LEVEL_PRIORITY[alert.level], alert.a.label, alert.b.label))
+    # Keep the whole catalog so the guard can detect drugs absent from the input medicines.
+    drug_names = frozenset(name for (name,) in conn.execute("SELECT name FROM ddinter_drug"))
+    return InteractionReport(
+        alerts, unclassified, not_found, checked_pairs, _drug_names=drug_names
+    )
+
+
+def explanation_is_grounded(text: str, report: InteractionReport) -> bool:
+    """Reject names from the DDInter catalog that are absent from the reported pairs."""
+    allowed_names = {
+        name.casefold()
+        for pair in (*report.alerts, *report.unclassified)
+        for name in (pair.drug_a, pair.drug_b)
+    }
+    return not any(
+        re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.IGNORECASE)
+        for name in report._drug_names
+        if name and name.casefold() not in allowed_names
+    )

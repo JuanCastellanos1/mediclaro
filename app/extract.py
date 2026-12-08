@@ -1,0 +1,304 @@
+from __future__ import annotations
+
+import logging
+import os
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+from google import genai
+from google.genai import errors, types
+from pydantic import ValidationError
+
+from app.schemas import ExtractionResult, FieldValue
+
+logger = logging.getLogger("mediclaro.extract")
+
+SYSTEM_PROMPT = (
+    "You transcribe Colombian medical prescriptions (fórmulas médicas) and medicine boxes for a medication-schedule app. "
+    "A pharmacist-reviewed pipeline and the patient will check your output, so accuracy of what is WRITTEN matters more than completeness.\n"
+    "Rules:\n"
+    "- Copy text exactly as written. Do not correct spelling or translate.\n"
+    "- Never infer a dose, strength or frequency that is not visible. If a field is partly illegible, set unreadable=true and value=null. A blank is safe; a guess is dangerous.\n"
+    "- active_ingredient on a prescription line: only if it is printed or written. Do not add a generic name from your own knowledge.\n"
+    "- confidence: high only when every character is clear.\n"
+    "- Keep each medicine as its own line; never merge two lines.\n"
+    "- One image may be the prescription; the others are boxes or blister packs. If an image is neither, list it in unusable_images.\n"
+    "Return only the structured result."
+)
+
+DEFAULT_MODEL = os.environ.get("MEDICLARO_MODEL", "gemini-3.8-flash")
+FALLBACK_MODELS = ["gemini-3.7-flash", "gemini-3.5-flash"]
+
+USER_ERROR_MESSAGE = "No pudimos leer esta imagen, intente de nuevo"
+
+_MAX_IMAGES = 10
+_MAX_ATTEMPTS = 4
+_RETRY_DELAYS = (2, 4, 8)
+_RETRYABLE_CODES = frozenset({429, 500, 503})
+_BLOCKED_FINISH_REASONS = frozenset(
+    {
+        "SAFETY",
+        "RECITATION",
+        "PROHIBITED_CONTENT",
+        "BLOCKLIST",
+        "SPII",
+        "OTHER",
+    }
+)
+_MIME_BY_SUFFIX = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".heic": "image/heic",
+}
+
+
+class ExtractionError(Exception):
+    def __init__(self, reason: str) -> None:
+        self.user_message = USER_ERROR_MESSAGE
+        self.reason = reason
+        super().__init__(f"{self.user_message} ({reason})")
+
+
+@dataclass
+class ImageInput:
+    data: bytes
+    mime_type: str
+
+
+def guess_mime(path: str | os.PathLike[str]) -> str:
+    suffix = Path(path).suffix.lower()
+    mime = _MIME_BY_SUFFIX.get(suffix)
+    if mime is None:
+        raise ValueError(f"Unsupported image extension: {suffix or '<none>'}")
+    return mime
+
+
+def build_contents(images: list[ImageInput]) -> list[Any]:
+    parts: list[Any] = [
+        types.Part.from_bytes(data=img.data, mime_type=img.mime_type)
+        for img in images
+    ]
+    index_lines = "\n".join(f"Imagen {idx}" for idx in range(len(images)))
+    parts.append(index_lines)
+    return parts
+
+
+def _build_model_chain(model: str | None) -> list[str]:
+    candidates = [model or DEFAULT_MODEL, *FALLBACK_MODELS]
+    return list(dict.fromkeys(candidates))
+
+
+def _check_response_valid(response: Any, model_used: str) -> str:
+    prompt_feedback = getattr(response, "prompt_feedback", None)
+    block_reason = (
+        getattr(prompt_feedback, "block_reason", None)
+        if prompt_feedback is not None
+        else None
+    )
+    if block_reason:
+        reason_name = getattr(block_reason, "name", str(block_reason))
+        logger.warning(
+            "Extraction blocked by prompt_feedback on model=%s reason=%s",
+            model_used,
+            reason_name,
+        )
+        raise ExtractionError(reason=f"blocked_{reason_name}")
+
+    candidates = getattr(response, "candidates", None)
+    if not candidates:
+        logger.warning("Extraction returned no candidates on model=%s", model_used)
+        raise ExtractionError(reason="finish_NO_CANDIDATES")
+
+    first_candidate = candidates[0]
+    finish_reason = getattr(first_candidate, "finish_reason", None)
+    finish_name: str | None = None
+    if finish_reason is not None:
+        finish_name = getattr(finish_reason, "name", None)
+        if finish_name is None and isinstance(finish_reason, str):
+            finish_name = finish_reason
+
+    if finish_name in _BLOCKED_FINISH_REASONS:
+        logger.warning(
+            "Extraction blocked by finish_reason=%s on model=%s",
+            finish_name,
+            model_used,
+        )
+        raise ExtractionError(reason=f"finish_{finish_name}")
+
+    if finish_name == "MAX_TOKENS":
+        logger.warning("Extraction hit MAX_TOKENS on model=%s", model_used)
+        raise ExtractionError(reason="max_tokens")
+
+    try:
+        raw_text = getattr(response, "text", None)
+    except ValueError:
+        raw_text = None
+
+    if not raw_text or not isinstance(raw_text, str) or not raw_text.strip():
+        logger.warning("Extraction returned empty text on model=%s", model_used)
+        raise ExtractionError(reason="empty")
+
+    return raw_text
+
+
+def _sanitize_result(result: ExtractionResult, num_images: int) -> ExtractionResult:
+    for line in result.prescription_lines:
+        for field_name in type(line).model_fields:
+            field_obj = getattr(line, field_name)
+            if isinstance(field_obj, FieldValue):
+                if field_obj.unreadable and field_obj.value is not None:
+                    logger.warning(
+                        "Clearing value on unreadable prescription field line_no=%s field=%s",
+                        line.line_no,
+                        field_name,
+                    )
+                    field_obj.value = None
+
+    for box in result.boxes:
+        for field_name in type(box).model_fields:
+            field_obj = getattr(box, field_name)
+            if isinstance(field_obj, FieldValue):
+                if field_obj.unreadable and field_obj.value is not None:
+                    logger.warning(
+                        "Clearing value on unreadable box field image_index=%s field=%s",
+                        box.image_index,
+                        field_name,
+                    )
+                    field_obj.value = None
+
+    if result.prescription_image_index is not None and not (
+        0 <= result.prescription_image_index < num_images
+    ):
+        logger.warning(
+            "Clearing out-of-range prescription_image_index=%s (num_images=%d)",
+            result.prescription_image_index,
+            num_images,
+        )
+        result.prescription_image_index = None
+
+    valid_boxes = []
+    for box in result.boxes:
+        if 0 <= box.image_index < num_images:
+            valid_boxes.append(box)
+        else:
+            logger.warning(
+                "Dropping box with out-of-range image_index=%s (num_images=%d)",
+                box.image_index,
+                num_images,
+            )
+    result.boxes = valid_boxes
+
+    return result
+
+
+def extract(
+    images: list[ImageInput],
+    client: genai.Client | None = None,
+    model: str | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> tuple[ExtractionResult, str]:
+    if not images or len(images) > _MAX_IMAGES:
+        raise ValueError(
+            f"Expected between 1 and {_MAX_IMAGES} images, got {len(images)}"
+        )
+
+    if client is None:
+        env_path = Path(__file__).resolve().parent.parent / ".env"
+        load_dotenv(env_path)
+        client = genai.Client()
+
+    contents = build_contents(images)
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_PROMPT,
+        response_mime_type="application/json",
+        response_schema=ExtractionResult,
+    )
+
+    model_chain = _build_model_chain(model)
+    response: Any = None
+    model_used: str | None = None
+    last_code: int | None = None
+
+    for current_model in model_chain:
+        for attempt in range(1, _MAX_ATTEMPTS + 1):
+            logger.info(
+                "Calling Gemini extraction model=%s attempt=%d/%d images=%d",
+                current_model,
+                attempt,
+                _MAX_ATTEMPTS,
+                len(images),
+            )
+            try:
+                response = client.models.generate_content(
+                    model=current_model,
+                    contents=contents,
+                    config=config,
+                )
+                model_used = current_model
+                break
+            except errors.APIError as exc:
+                code = getattr(exc, "code", None)
+                logger.warning(
+                    "Gemini APIError model=%s attempt=%d/%d code=%s",
+                    current_model,
+                    attempt,
+                    _MAX_ATTEMPTS,
+                    code,
+                )
+                if code in _RETRYABLE_CODES:
+                    last_code = code
+                    if attempt < _MAX_ATTEMPTS:
+                        delay = _RETRY_DELAYS[attempt - 1]
+                        sleep(delay)
+                        continue
+                    if code == 429:
+                        logger.error(
+                            "Extraction rate-limited after %d attempts on model=%s",
+                            _MAX_ATTEMPTS,
+                            current_model,
+                        )
+                        raise ExtractionError(reason="rate_limited") from exc
+                    logger.warning(
+                        "Exhausted %d attempts on model=%s with code=%s; trying next fallback",
+                        _MAX_ATTEMPTS,
+                        current_model,
+                        code,
+                    )
+                    break
+
+                logger.error(
+                    "Non-retryable Gemini APIError model=%s code=%s",
+                    current_model,
+                    code,
+                )
+                raise ExtractionError(reason=f"api_error_{code}") from exc
+
+        if model_used is not None:
+            break
+
+    if model_used is None or response is None:
+        reason = f"api_error_{last_code}" if last_code is not None else "api_error_unknown"
+        logger.error("All models failed extraction reason=%s", reason)
+        raise ExtractionError(reason=reason)
+
+    raw_text = _check_response_valid(response, model_used)
+
+    try:
+        result = ExtractionResult.model_validate_json(raw_text)
+    except ValidationError as exc:
+        logger.warning(
+            "Extraction JSON validation failed on model=%s: %s",
+            model_used,
+            exc,
+        )
+        raise ExtractionError(reason="invalid_json") from exc
+
+    result = _sanitize_result(result, len(images))
+    logger.info("Extraction succeeded with model=%s", model_used)
+    return result, model_used

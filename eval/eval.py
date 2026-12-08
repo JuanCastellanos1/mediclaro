@@ -196,13 +196,15 @@ def run_model_on_set(
     images_dir: Path = IMAGES_DIR,
     truth_dir: Path = TRUTH_DIR,
     schedule_use_instructions: bool = True,
+    results_stem: str | None = None,
 ) -> list[dict[str, Any]]:
     """Run (or replay from cache) one model on a list of (set_name, filename) items."""
     safe_model = _safe_name(model)
     model_cache_dir = cache_dir / safe_model
     model_cache_dir.mkdir(parents=True, exist_ok=True)
     results_dir.mkdir(parents=True, exist_ok=True)
-    out_path = results_dir / f"{safe_model}__{split_set}.jsonl"
+    suffix = f"__{_safe_name(results_stem)}" if results_stem else ""
+    out_path = results_dir / f"{safe_model}__{split_set}{suffix}.jsonl"
     out_path.write_text("", encoding="utf-8")  # one run = one file; rows appended as they finish
 
     tracker = quota if quota is not None else QuotaTracker()
@@ -366,11 +368,24 @@ def _md_escape(val: Any) -> str:
     return text
 
 
-def _load_all_results(results_dir: Path = RESULTS_DIR) -> dict[str, list[dict[str, Any]]]:
-    """Load all eval/results/*.jsonl files, deduplicating by (model, set, image)."""
+def _load_all_results(
+    results_dir: Path = RESULTS_DIR, split_stem: str | None = None
+) -> dict[str, list[dict[str, Any]]]:
+    """Load eval/results/*.jsonl files, deduplicating by (model, set, image).
+
+    Files are named ``<model>__<set>.jsonl`` (main runs) or
+    ``<model>__<set>__<stem>.jsonl`` (--split-file runs). With ``split_stem`` None only
+    the main files are read; with a stem only that stem's files are read, so the two
+    kinds never mix in one report.
+    """
     if not results_dir.exists():
         return {}
-    files = sorted(results_dir.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+    if split_stem:
+        wanted = f"__{_safe_name(split_stem)}"
+        candidates = [p for p in results_dir.glob("*.jsonl") if p.stem.endswith(wanted)]
+    else:
+        candidates = [p for p in results_dir.glob("*.jsonl") if p.stem.count("__") < 2]
+    files = sorted(candidates, key=lambda p: p.stat().st_mtime)
     dedup: dict[tuple[str, str, str], dict[str, Any]] = {}
     for path in files:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -397,11 +412,12 @@ def _dataset_composition(
     split_path: Path = SPLIT_PATH, truth_dir: Path = TRUTH_DIR
 ) -> dict[str, Any]:
     if not split_path.exists():
-        return {"total": 0, "by_set": {}, "by_kind": {}, "by_tier": {}}
+        return {"total": 0, "by_set": {}, "by_kind": {}, "by_tier": {}, "synthetic": 0}
     split = _load_split(split_path)
     by_set: Counter[str] = Counter()
     by_kind: Counter[str] = Counter()
     by_tier: Counter[str] = Counter()
+    synthetic = 0
     for split_name, filenames in split.items():
         if split_name.startswith("_") or not isinstance(filenames, list):
             continue
@@ -413,11 +429,14 @@ def _dataset_composition(
                 continue
             by_kind[str(truth.get("kind", "unknown"))] += 1
             by_tier[str(truth.get("tier", "unknown"))] += 1
+            if truth.get("synthetic") is True:
+                synthetic += 1
     return {
         "total": sum(by_set.values()),
         "by_set": dict(by_set),
         "by_kind": dict(by_kind),
         "by_tier": dict(by_tier),
+        "synthetic": synthetic,
     }
 
 
@@ -512,9 +531,10 @@ def generate_report(
     split_path: Path = SPLIT_PATH,
     truth_dir: Path = TRUTH_DIR,
     legacy_schedule: bool = False,
+    split_stem: str | None = None,
 ) -> str:
     """Build EVAL.md from all result JSONL files present in eval/results/."""
-    by_model = _load_all_results(results_dir)
+    by_model = _load_all_results(results_dir, split_stem=split_stem)
     models = sorted(by_model.keys())
     if primary_model and primary_model in by_model:
         head_model = primary_model
@@ -721,6 +741,13 @@ def generate_report(
     lines.append(
         "- **Prescriptions:** synthetic Colombian-style fórmulas generated with fictional patient names and cases."
     )
+    if comp.get("synthetic"):
+        lines.append(
+            f"- **Synthetic boxes:** {comp['synthetic']} image(s) in this dataset are synthetic renders of real "
+            "INVIMA CUM rows (Colombian-style box fronts drawn from public registry data, not photographs; "
+            "`eval/make_boxes.py`). Reading them measures text extraction on Colombian packaging, and every box "
+            "is in the registry by construction, so the CUM match rate on them is an upper bound, not field accuracy."
+        )
     lines.append(
         "- **Medicine box photos:** sourced from Wikimedia Commons under open licenses (see `eval/SOURCES.csv`). Most boxes are foreign packaging not registered at INVIMA, so CUM match rate reflects foreign-vs-Colombian registry overlap rather than extraction quality alone."
     )
@@ -769,13 +796,28 @@ def build_parser() -> argparse.ArgumentParser:
         "--set",
         dest="split_set",
         choices=["dev", "test", "all"],
-        default="dev",
-        help="Dataset split to evaluate (default: dev).",
+        default=None,
+        help="Dataset split to evaluate (default: dev; test with --split-file).",
     )
-    parser.add_argument(
+    split_group = parser.add_mutually_exclusive_group()
+    split_group.add_argument(
         "--core",
         action="store_true",
         help="Restrict evaluation to the 30-image core set (eval/core30.json).",
+    )
+    split_group.add_argument(
+        "--split-file",
+        dest="split_file",
+        type=Path,
+        default=None,
+        help="Evaluate the items of this split JSON (core30.json shape), e.g. eval/synth_boxes.json.",
+    )
+    parser.add_argument(
+        "--report-path",
+        dest="report_path",
+        type=Path,
+        default=None,
+        help="Where to write the report (default: EVAL.md; EVAL_<stem>.md with --split-file).",
     )
     parser.add_argument(
         "--model",
@@ -836,8 +878,19 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     models: list[str] = args.models or []
     legacy = bool(args.schedule_legacy)
-    out_report = LEGACY_REPORT_PATH if legacy else REPORT_PATH
     out_results = LEGACY_RESULTS_DIR if legacy else RESULTS_DIR
+    split_file: Path | None = args.split_file
+    split_stem = split_file.stem if split_file is not None else None
+    if args.report_path is not None:
+        out_report = args.report_path
+    elif legacy:
+        out_report = LEGACY_REPORT_PATH
+    elif split_stem:
+        out_report = ROOT / f"EVAL_{split_stem}.md"  # never overwrite the main EVAL.md by accident
+    else:
+        out_report = REPORT_PATH
+    split_set = args.split_set or ("test" if split_file is not None else "dev")
+    report_split_path = split_file if split_file is not None else SPLIT_PATH
 
     if not models:
         if args.report:
@@ -845,19 +898,24 @@ def main(argv: list[str] | None = None) -> int:
                 results_dir=out_results,
                 report_path=out_report,
                 legacy_schedule=legacy,
+                split_path=report_split_path,
+                split_stem=split_stem,
             )
             print(f"Wrote {out_report}", flush=True)
             return 0
         raise SystemExit("Pass at least one --model ID (or --report to rebuild EVAL.md).")
 
-    split_path = CORE_SPLIT_PATH if args.core else SPLIT_PATH
+    if split_file is not None:
+        split_path = split_file
+    else:
+        split_path = CORE_SPLIT_PATH if args.core else SPLIT_PATH
     split = _load_split(split_path)
-    if args.split_set == "all":
+    if split_set == "all":
         items = [("dev", fn) for fn in split.get("dev", [])] + [
             ("test", fn) for fn in split.get("test", [])
         ]
     else:
-        items = [(args.split_set, fn) for fn in split.get(args.split_set, [])]
+        items = [(split_set, fn) for fn in split.get(split_set, [])]
 
     if args.limit is not None:
         items = items[: max(0, args.limit)]
@@ -866,7 +924,7 @@ def main(argv: list[str] | None = None) -> int:
     for model in models:
         rows = run_model_on_set(
             model=model,
-            split_set=args.split_set,
+            split_set=split_set,
             items=items,
             sleep_s=args.sleep,
             allow_fallback=args.allow_fallback,
@@ -874,14 +932,17 @@ def main(argv: list[str] | None = None) -> int:
             reserve=args.reserve,
             results_dir=out_results,
             schedule_use_instructions=not legacy,
+            results_stem=split_stem,
         )
-        _print_summary(model, args.split_set, rows)
+        _print_summary(model, split_set, rows)
 
     generate_report(
         primary_model=models[0],
         results_dir=out_results,
         report_path=out_report,
         legacy_schedule=legacy,
+        split_path=report_split_path,
+        split_stem=split_stem,
     )
     print(f"Wrote {out_report}", flush=True)
     return 0

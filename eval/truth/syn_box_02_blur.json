@@ -1,0 +1,25 @@
+{
+  "image": "syn_box_02_blur.jpg",
+  "kind": "box_clean",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "synthetic": true,
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "METFORMINA",
+      "active_ingredient": "Metformina Hcl",
+      "strength": "850 MG",
+      "form": "tabletas",
+      "units_per_box": "30 tabletas",
+      "registro_sanitario": "INVIMA 2022M-0002020-R2",
+      "lab": "LABORATORIOS MK S.A.S."
+    }
+  ],
+  "expected_cum_expediente": "19932854",
+  "notes": "Blurred copy of syn_box_02.jpg (synthetic box); degraded: crop(bottom,12.4%), low_light(b=0.58,c=0.6)",
+  "source_image": "syn_box_02.jpg"
+}

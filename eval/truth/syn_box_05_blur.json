@@ -1,0 +1,25 @@
+{
+  "image": "syn_box_05_blur.jpg",
+  "kind": "box_clean",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "synthetic": true,
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "ULCEPAR®",
+      "active_ingredient": "Omeprazol",
+      "strength": "20 mg",
+      "form": "cápsulas",
+      "units_per_box": "10 cápsulas",
+      "registro_sanitario": "INVIMA 2021M-0014926-R1",
+      "lab": "PATMAR S.A."
+    }
+  ],
+  "expected_cum_expediente": "20056433",
+  "notes": "Blurred copy of syn_box_05.jpg (synthetic box); degraded: rotate(deg=19.4), jpeg_reencode(q=20)",
+  "source_image": "syn_box_05.jpg"
+}

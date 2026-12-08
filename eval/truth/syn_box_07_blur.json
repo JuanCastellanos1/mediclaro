@@ -1,0 +1,25 @@
+{
+  "image": "syn_box_07_blur.jpg",
+  "kind": "box_clean",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "synthetic": true,
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "MOTRIN®",
+      "active_ingredient": "Ibuprofeno",
+      "strength": "400 mg",
+      "form": "tabletas",
+      "units_per_box": "100 tabletas",
+      "registro_sanitario": "INVIMA 2019M-012611-R2",
+      "lab": "PFIZER S.A.S."
+    }
+  ],
+  "expected_cum_expediente": "19900510",
+  "notes": "Blurred copy of syn_box_07.jpg (synthetic box); degraded: motion_blur(5x5_h), crop(left,11.3%)",
+  "source_image": "syn_box_07.jpg"
+}

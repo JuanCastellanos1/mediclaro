@@ -1,0 +1,25 @@
+{
+  "image": "syn_box_03_blur.jpg",
+  "kind": "box_clean",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "synthetic": true,
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "LIPITOR®",
+      "active_ingredient": "Atorvastatina Calcica",
+      "strength": "40 mg",
+      "form": "tabletas",
+      "units_per_box": "2 tabletas",
+      "registro_sanitario": "INVIMA 2023M-0000961-R3",
+      "lab": "ASPEN COLOMBIANA S.A.S"
+    }
+  ],
+  "expected_cum_expediente": "19919867",
+  "notes": "Blurred copy of syn_box_03.jpg (synthetic box); degraded: low_light(b=0.51,c=0.6), gaussian_blur(r=3.99)",
+  "source_image": "syn_box_03.jpg"
+}

@@ -1,0 +1,21 @@
+{
+  "_note": "Synthetic Colombian medicine boxes: Pillow renders of real INVIMA CUM rows (eval/make_boxes.py), clean and blurred copies. Not photographs. Used with eval.py --split-file; kept apart from the main EVAL.md tables.",
+  "test": [
+    "syn_box_01.jpg",
+    "syn_box_01_blur.jpg",
+    "syn_box_02.jpg",
+    "syn_box_02_blur.jpg",
+    "syn_box_03.jpg",
+    "syn_box_03_blur.jpg",
+    "syn_box_04.jpg",
+    "syn_box_04_blur.jpg",
+    "syn_box_05.jpg",
+    "syn_box_05_blur.jpg",
+    "syn_box_06.jpg",
+    "syn_box_06_blur.jpg",
+    "syn_box_07.jpg",
+    "syn_box_07_blur.jpg",
+    "syn_box_08.jpg",
+    "syn_box_08_blur.jpg"
+  ]
+}

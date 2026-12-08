@@ -1,0 +1,25 @@
+{
+  "image": "syn_box_06_blur.jpg",
+  "kind": "box_clean",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "synthetic": true,
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "DOLOFEN FORTE",
+      "active_ingredient": "Acetaminofen",
+      "strength": "500 mg",
+      "form": "tabletas",
+      "units_per_box": "12 tabletas",
+      "registro_sanitario": "INVIMA 2023M-013377-R3",
+      "lab": "PROCAPS S.A."
+    }
+  ],
+  "expected_cum_expediente": "19901027",
+  "notes": "Blurred copy of syn_box_06.jpg (synthetic box); degraded: crop(left,14.5%), motion_blur(5x5_h)",
+  "source_image": "syn_box_06.jpg"
+}

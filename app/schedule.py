@@ -8,6 +8,7 @@ from typing import Literal
 
 from ics import Calendar, Event
 
+from app import i18n
 from app.schemas import PrescriptionLine
 
 Slot = Literal["manana", "mediodia", "tarde", "noche"]
@@ -15,7 +16,7 @@ Slot = Literal["manana", "mediodia", "tarde", "noche"]
 DEFAULT_WAKE = time(6, 0)
 MAX_ICS_DAYS = 30
 ICS_EVENT_DURATION = timedelta(minutes=5)
-ICS_DESCRIPTION = "MediClaro · Información, no consejo médico."
+ICS_DESCRIPTION = i18n.t(i18n.DEFAULT, "ics.description")
 BOGOTA = timezone(timedelta(hours=-5), "COT")
 
 # Offsets in hours from default wake time (06:00) matching docs/extraction-spec.md section 5.
@@ -348,7 +349,9 @@ def _slot_for_time(t: time) -> Slot:
 
 
 def build_schedule(
-    lines: list[PrescriptionLine], wake: time = DEFAULT_WAKE
+    lines: list[PrescriptionLine],
+    wake: time = DEFAULT_WAKE,
+    lang: str = "es",
 ) -> Schedule:
     """Build a daily medication schedule from extracted prescription lines."""
     doses: list[Dose] = []
@@ -360,7 +363,7 @@ def build_schedule(
         name = (
             repaired_line.name_as_written.value
             or repaired_line.active_ingredient.value
-            or f"Línea {repaired_line.line_no}"
+            or i18n.t(lang, "med.line_fallback", n=repaired_line.line_no)
         ).strip()
         dose_text = (repaired_line.dose.value or "").strip()
 
@@ -451,6 +454,7 @@ def to_ics(
     lines: list[PrescriptionLine],
     start: date,
     days_default: int = MAX_ICS_DAYS,
+    lang: str = "es",
 ) -> str:
     """Serialize scheduled doses into an iCalendar (.ics) string.
 
@@ -464,6 +468,7 @@ def to_ics(
     skip_lines = set(schedule.needs_review_lines) | {
         line_no for line_no, _, _ in schedule.prn
     }
+    description = i18n.t(lang, "ics.description")
 
     for dose in schedule.doses:
         if dose.line_no in skip_lines:
@@ -478,7 +483,9 @@ def to_ics(
             MAX_ICS_DAYS,
         )
 
-        event_name = f"{dose.name} — {dose.dose_text}"
+        event_name = i18n.t(
+            lang, "ics.event_title", name=dose.name, dose=dose.dose_text
+        )
         for day_offset in range(max(0, total_days)):
             event_date = start + timedelta(days=day_offset)
             # Aware Colombia time (UTC-5, no DST); `ics` converts to UTC on serialize.
@@ -488,7 +495,7 @@ def to_ics(
                     name=event_name,
                     begin=begin_dt,
                     duration=ICS_EVENT_DURATION,
-                    description=ICS_DESCRIPTION,
+                    description=description,
                 )
             )
 

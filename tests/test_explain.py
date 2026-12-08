@@ -217,3 +217,37 @@ def test_explain_pairs_skips_when_no_quotes(tmp_path):
     ]
     assert explain_pairs(pairs, _warfarin_ibuprofen_report(), client=client, quota=quota) == {}
     assert client.called_models == []
+
+
+import pytest  # noqa: E402
+
+from app.explain import _passes_safety_rules  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "This combination is safe.",
+        "It is safe to take them together.",
+        "There is no risk.",
+        "Stop taking warfarin.",
+        "You should discontinue ibuprofen.",
+        "Lower your dose of warfarin.",
+        "Change the dosage before taking both.",
+    ],
+)
+def test_english_guard_rejects_safety_claims_and_dose_changes(text):
+    assert not _passes_safety_rules(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Taking them together can raise the risk of bleeding.",
+        "Do not stop taking any medicine on your own; ask your pharmacist today.",
+        "Never change your dose without asking your doctor.",
+        "Ask your pharmacist or doctor about this combination.",
+    ],
+)
+def test_english_guard_allows_plain_warnings(text):
+    assert _passes_safety_rules(text)

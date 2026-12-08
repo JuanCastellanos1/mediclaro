@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app import i18n
 from app.match import Reconciliation
 from app.schedule import _has_prn_phrase, parse_frequency, repair_line
 from app.schemas import ExtractionResult, FieldValue
@@ -17,25 +18,44 @@ SAFETY_FIELDS: tuple[str, ...] = (
 
 EDITABLE_FIELDS: frozenset[str] = frozenset((*SAFETY_FIELDS, "instructions"))
 
+_FIELD_LABEL_KEYS: dict[str, str] = {
+    "name_as_written": "review.field.name_as_written",
+    "strength": "review.field.strength",
+    "dose": "review.field.dose",
+    "frequency": "review.field.frequency",
+    "duration": "review.field.duration",
+    "instructions": "review.field.instructions",
+}
+
+_REASON_MESSAGE_KEYS: dict[str, str] = {
+    "ilegible": "review.reason.ilegible",
+    "poca_confianza": "review.reason.poca_confianza",
+    "frecuencia_no_reconocida": "review.reason.frecuencia_no_reconocida",
+    "concentracion_no_coincide": "review.reason.concentracion_no_coincide",
+}
+
 FIELD_LABELS: dict[str, str] = {
-    "name_as_written": "Medicamento",
-    "strength": "Concentración",
-    "dose": "Dosis",
-    "frequency": "Frecuencia",
-    "duration": "Duración",
-    "instructions": "Indicaciones",
+    field: i18n.t(i18n.DEFAULT, key) for field, key in _FIELD_LABEL_KEYS.items()
 }
 
 REASON_MESSAGES: dict[str, str] = {
-    "ilegible": "No se pudo leer",
-    "poca_confianza": "Lectura dudosa",
-    "frecuencia_no_reconocida": (
-        "No entendimos la frecuencia — escríbala como «cada 8 horas» o «1-0-1»"
-    ),
-    "concentracion_no_coincide": "No coincide con la caja",
+    reason: i18n.t(i18n.DEFAULT, key) for reason, key in _REASON_MESSAGE_KEYS.items()
 }
 
 MAX_EDIT_CHARS = 120
+
+
+def field_label(field_name: str, lang: str = "es") -> str:
+    return i18n.t(lang, _FIELD_LABEL_KEYS[field_name])
+
+
+def field_labels(lang: str = "es") -> dict[str, str]:
+    return {field: i18n.t(lang, key) for field, key in _FIELD_LABEL_KEYS.items()}
+
+
+def reason_message(reason: str, lang: str = "es") -> str:
+    key = _REASON_MESSAGE_KEYS.get(reason)
+    return i18n.t(lang, key) if key is not None else ""
 
 
 @dataclass(frozen=True)

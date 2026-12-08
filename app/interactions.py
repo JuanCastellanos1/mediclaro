@@ -10,25 +10,45 @@ from functools import lru_cache
 from itertools import combinations, product
 from pathlib import Path
 
+from app import i18n
 from app.match import Reconciliation, ingredient_key
 
-LEVEL_ES = {"Major": "GRAVE", "Moderate": "MODERADA", "Minor": "LEVE"}
+_LEVEL_KEY: dict[str, str] = {
+    "Major": "level.major",
+    "Moderate": "level.moderate",
+    "Minor": "level.minor",
+}
+_LEVEL_TEXT_KEY: dict[str, str] = {
+    "Major": "level_text.major",
+    "Moderate": "level_text.moderate",
+    "Minor": "level_text.minor",
+}
+
+LEVEL_ES = {
+    level: i18n.t(i18n.DEFAULT, key) for level, key in _LEVEL_KEY.items()
+}
 LEVEL_TEXT_ES = {
-    "Major": (
-        "DDInter clasifica esta combinación como GRAVE. No deje de tomar ni cambie "
-        "ningún medicamento por su cuenta: consulte hoy a su médico o farmacéutico."
-    ),
-    "Moderate": (
-        "DDInter clasifica esta combinación como MODERADA. Pregunte a su médico o "
-        "farmacéutico si debe vigilar algo."
-    ),
-    "Minor": "DDInter clasifica esta combinación como LEVE. Coméntela en su próxima consulta.",
+    level: i18n.t(i18n.DEFAULT, key) for level, key in _LEVEL_TEXT_KEY.items()
 }
 SOURCE = "DDInter 2.0 (CC BY-NC-SA 4.0)"
-PHARMACIST = "Pregúntele a su farmacéutico o médico antes de cambiar algo."
+PHARMACIST = i18n.t(i18n.DEFAULT, "interactions.pharmacist")
 
 _ALIASES_PATH = str(Path(__file__).resolve().parent.parent / "data" / "aliases.csv")
 _LEVEL_PRIORITY = {"Major": 0, "Moderate": 1, "Minor": 2, "Unknown": 3}
+
+
+def level_label(level: str, lang: str = "es") -> str | None:
+    key = _LEVEL_KEY.get(level)
+    return i18n.t(lang, key) if key is not None else None
+
+
+def level_text(level: str, lang: str = "es") -> str | None:
+    key = _LEVEL_TEXT_KEY.get(level)
+    return i18n.t(lang, key) if key is not None else None
+
+
+def pharmacist(lang: str = "es") -> str:
+    return i18n.t(lang, "interactions.pharmacist")
 
 
 def _strip_accents(text: str) -> str:
@@ -79,7 +99,10 @@ class Medicine:
     ingredient: str | None
 
 
-def medicines_from(reconciliation: Reconciliation) -> list[Medicine]:
+def medicines_from(
+    reconciliation: Reconciliation,
+    lang: str = "es",
+) -> list[Medicine]:
     medicines: list[Medicine] = []
     for result in reconciliation.lines:
         line = result.line
@@ -88,7 +111,7 @@ def medicines_from(reconciliation: Reconciliation) -> list[Medicine]:
         ingredient = result.cum.principioactivo if result.cum is not None else active or name
         medicines.append(
             Medicine(
-                label=name or active or f"Línea {line.line_no}",
+                label=name or active or i18n.t(lang, "med.line_fallback", n=line.line_no),
                 line_no=line.line_no,
                 ingredient=ingredient,
             )
@@ -99,7 +122,11 @@ def medicines_from(reconciliation: Reconciliation) -> list[Medicine]:
         active = box.active_ingredient.value
         medicines.append(
             Medicine(
-                label=box.brand_name.value or active or f"Caja {box.image_index + 1}",
+                label=(
+                    box.brand_name.value
+                    or active
+                    or i18n.t(lang, "med.box_fallback", n=box.image_index + 1)
+                ),
                 line_no=None,
                 ingredient=result.cum.principioactivo if result.cum is not None else active,
             )

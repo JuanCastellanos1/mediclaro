@@ -10,7 +10,8 @@ from datetime import date, time
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from app.extract import ExtractionError, ImageInput, extract
+from app import i18n
+from app.extract import ExtractionError, ImageInput, error_message_for, extract
 from app.match import Reconciliation, reconcile
 from app.schedule import DEFAULT_WAKE, Schedule, build_schedule, to_ics
 from app.schemas import ExtractionResult, PrescriptionLine
@@ -32,14 +33,12 @@ class RunResult:
     error_message: str | None = None
 
 
-def prepare_image(data: bytes, filename: str) -> ImageInput:
+def prepare_image(data: bytes, filename: str, lang: str = "es") -> ImageInput:
     """Validate, EXIF-orient, convert to RGB, downscale (<=1800 px), and JPEG-encode in memory."""
     if not data:
-        raise ValueError(f"El archivo '{filename}' está vacío.")
+        raise ValueError(i18n.t(lang, "error.image_empty", name=filename))
     if len(data) > MAX_IMAGE_BYTES:
-        raise ValueError(
-            f"La imagen '{filename}' supera el límite de 15 MB."
-        )
+        raise ValueError(i18n.t(lang, "error.image_too_large", name=filename))
 
     try:
         with Image.open(io.BytesIO(data)) as opened:
@@ -64,7 +63,7 @@ def prepare_image(data: bytes, filename: str) -> ImageInput:
             img.save(out, format="JPEG", quality=JPEG_QUALITY, optimize=True)
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise ValueError(
-            f"El archivo '{filename}' no es una imagen válida."
+            i18n.t(lang, "error.image_invalid", name=filename)
         ) from exc
 
     return ImageInput(data=out.getvalue(), mime_type="image/jpeg")
@@ -76,12 +75,14 @@ def finish(
     model_used: str | None,
     elapsed_s: float | None,
     wake: time = DEFAULT_WAKE,
+    lang: str = "es",
 ) -> RunResult:
     """Run CUM reconciliation and daily schedule construction on an ExtractionResult."""
     reconciliation = reconcile(conn, extraction)
     schedule = build_schedule(
         [line_res.line for line_res in reconciliation.lines],
         wake=wake,
+        lang=lang,
     )
     return RunResult(
         extraction=extraction,
@@ -98,6 +99,7 @@ def run(
     conn: sqlite3.Connection,
     wake: time = DEFAULT_WAKE,
     extractor: ExtractorFn | None = None,
+    lang: str = "es",
 ) -> RunResult:
     """Run extraction, CUM reconciliation, and daily schedule construction."""
     extract_fn = extract if extractor is None else extractor
@@ -111,10 +113,10 @@ def run(
             schedule=None,
             model_used=None,
             elapsed_s=None,
-            error_message=err.user_message,
+            error_message=error_message_for(err, lang),
         )
 
-    result = finish(extraction, conn, model_used, None, wake=wake)
+    result = finish(extraction, conn, model_used, None, wake=wake, lang=lang)
     result.elapsed_s = round(time_mod.perf_counter() - started, 2)
     return result
 
@@ -127,11 +129,11 @@ def lines_to_json(lines: list[PrescriptionLine]) -> str:
     )
 
 
-def lines_from_json(s: str) -> list[PrescriptionLine]:
+def lines_from_json(s: str, lang: str = "es") -> list[PrescriptionLine]:
     """Deserialize a JSON string back into a list of PrescriptionLine objects."""
     raw = json.loads(s)
     if not isinstance(raw, list):
-        raise ValueError("El listado de medicamentos debe ser una lista JSON.")
+        raise ValueError(i18n.t(lang, "error.lines_not_list"))
     return [PrescriptionLine.model_validate(item) for item in raw]
 
 
@@ -139,6 +141,7 @@ def ics_for(
     lines: list[PrescriptionLine],
     start: date,
     wake: time = DEFAULT_WAKE,
+    lang: str = "es",
 ) -> str:
     """Build a schedule and serialize it to iCalendar (.ics) starting at `start`."""
-    return to_ics(build_schedule(lines, wake=wake), lines, start)
+    return to_ics(build_schedule(lines, wake=wake, lang=lang), lines, start, lang=lang)

@@ -14,6 +14,7 @@ from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
 
+from app import i18n
 from app.quota import QuotaTracker
 from app.schemas import ExtractionResult, FieldValue
 
@@ -49,6 +50,7 @@ USER_ERROR_MESSAGE = "No pudimos leer esta imagen, intente de nuevo"
 QUOTA_EXHAUSTED_MESSAGE = (
     "Se alcanzó el límite diario gratuito de lecturas. Intente de nuevo mañana."
 )
+QUOTA_EXHAUSTED_MESSAGE_EN = i18n.t("en", "error.quota_exhausted")
 
 _MAX_IMAGES = 10
 _MAX_ATTEMPTS = 4
@@ -94,6 +96,15 @@ class ExtractionError(Exception):
         self.user_message = user_message
         self.reason = reason
         super().__init__(f"{self.user_message} ({reason})")
+
+
+def error_message_for(err: ExtractionError, lang: str = "es") -> str:
+    """Return the user-facing extraction error message in `lang`."""
+    if err.reason == "quota_exhausted" or err.user_message == QUOTA_EXHAUSTED_MESSAGE:
+        return i18n.t(lang, "error.quota_exhausted")
+    if err.user_message == USER_ERROR_MESSAGE:
+        return i18n.t(lang, "error.extract_failed")
+    return err.user_message
 
 
 @dataclass
@@ -195,7 +206,7 @@ def _check_response_valid(response: Any, model_used: str) -> str:
 
 # A punctuation mark between two letters ("losart!n", "d?a") means a character was
 # not read correctly (seen once in a web run on 2026-12-08). Never trust such a value.
-_GARBLED_RE = re.compile(r"[^\W\d_][!?¡¿|�][^\W\d_]")
+_GARBLED_RE = re.compile(r"[^\W\d_][!?¡¿|\ufffd][^\W\d_]")
 
 
 def _flag_garbled(field_obj: FieldValue, where: str) -> None:

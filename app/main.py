@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from app import db, explain, fda, interactions, pipeline, ratelimit, review, schedule_image
+from app import db, explain, fda, i18n, interactions, pipeline, ratelimit, review, schedule_image
 from app.extract import ImageInput
 from app.match import Reconciliation, reconcile
 from app.schedule import BOGOTA
@@ -33,20 +33,24 @@ MAX_CONFIRMED_LINES = 30
 MAX_CONFIRMED_BOXES = 12
 _READ_CHUNK_SIZE = 65536
 _INTERACTION_DEADLINE_S = 12.0
+_LANG_COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60
 
-FLAG_LABELS: dict[str, str] = {
-    "NOT_VERIFIED": "No verificado en INVIMA",
-    "MISSING_BOX": "Falta la caja",
-    "EXTRA_BOX": "Caja sin fórmula",
-    "STRENGTH_MISMATCH": "La concentración no coincide con la caja",
-    "NEEDS_REVIEW": "Revise este dato",
+_FLAG_KEYS: dict[str, str] = {
+    "NOT_VERIFIED": "flag.not_verified",
+    "MISSING_BOX": "flag.missing_box",
+    "EXTRA_BOX": "flag.extra_box",
+    "STRENGTH_MISMATCH": "flag.strength_mismatch",
+    "NEEDS_REVIEW": "flag.needs_review",
 }
 
-SLOT_SECTIONS: tuple[tuple[str, str], ...] = (
-    ("manana", "Mañana"),
-    ("mediodia", "Mediodía"),
-    ("tarde", "Tarde"),
-    ("noche", "Noche"),
+FLAG_LABELS: dict[str, str] = {
+    flag: i18n.t(i18n.DEFAULT, key) for flag, key in _FLAG_KEYS.items()
+}
+
+_SLOT_KEYS: tuple[str, ...] = ("manana", "mediodia", "tarde", "noche")
+
+SLOT_SECTIONS: tuple[tuple[str, str], ...] = tuple(
+    (slot_key, i18n.t(i18n.DEFAULT, f"slot.{slot_key}")) for slot_key in _SLOT_KEYS
 )
 
 _DISPLAY_FIELDS: tuple[str, ...] = (
@@ -63,7 +67,25 @@ _FORM_FIELD_RE = re.compile(r"^(f|ok)-(\d{1,3})-([a-z_]+)$")
 app = FastAPI(title="MediClaro")
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+def _request_lang(request: Request) -> str:
+    return getattr(request.state, "lang", None) or i18n.lang_from_request(request)
+
+
+def _i18n_context(request: Request) -> dict[str, Any]:
+    lang = _request_lang(request)
+    return {
+        "lang": lang,
+        "t": lambda key, **kw: i18n.t(lang, key, **kw),
+        "other_lang": "en" if lang == "es" else "es",
+    }
+
+
+templates = Jinja2Templates(
+    directory=str(BASE_DIR / "templates"),
+    context_processors=[_i18n_context],
+)
 
 # Routes that spend Gemini quota, and their rate-limit bucket (app/ratelimit.py).
 _LIMITED_ROUTES = {"/analizar": "scan", "/ejemplo": "scan", "/alertas": "alerts"}
@@ -93,12 +115,40 @@ async def limit_quota_routes(request: Request, call_next):
     return await call_next(request)
 
 
-def _format_tag(tag: str) -> str:
+@app.middleware("http")
+async def set_language(request: Request, call_next):
+    lang = i18n.lang_from_request(request)
+    request.state.lang = lang
+    response = await call_next(request)
+    raw_query_lang = request.query_params.get("lang")
+    if isinstance(raw_query_lang, str):
+        query_lang = raw_query_lang.strip().lower()
+        if query_lang in i18n.SUPPORTED:
+            response.set_cookie(
+                key=i18n.COOKIE,
+                value=query_lang,
+                max_age=_LANG_COOKIE_MAX_AGE_S,
+                samesite="lax",
+                httponly=False,
+                path="/",
+            )
+    return response
+
+
+def _flag_labels(lang: str = "es") -> dict[str, str]:
+    return {flag: i18n.t(lang, key) for flag, key in _FLAG_KEYS.items()}
+
+
+def _slot_sections(lang: str = "es") -> tuple[tuple[str, str], ...]:
+    return tuple((slot_key, i18n.t(lang, f"slot.{slot_key}")) for slot_key in _SLOT_KEYS)
+
+
+def _format_tag(tag: str, lang: str = "es") -> str:
     if tag == "ayunas":
-        return "en ayunas"
+        return i18n.t(lang, "tag.ayunas")
     match = _MAX_CADA_RE.match(tag)
     if match:
-        return f"máximo cada {match.group(1)} horas"
+        return i18n.t(lang, "tag.max_cada", hours=match.group(1))
     return tag
 
 
@@ -168,15 +218,18 @@ async def _read_upload_bounded(
     return b"".join(chunks), False
 
 
-def _run_pipeline_sync(prepared_images: list[ImageInput]) -> pipeline.RunResult:
+def _run_pipeline_sync(
+    prepared_images: list[ImageInput],
+    lang: str = "es",
+) -> pipeline.RunResult:
     conn = db.connect()
     try:
-        result = pipeline.run(prepared_images, conn)
+        result = pipeline.run(prepared_images, conn, lang=lang)
         if result.error_message is None and result.extraction is not None:
             prepared = review.prepare_lines(result.extraction)
             if prepared != result.extraction:
                 result = pipeline.finish(
-                    prepared, conn, result.model_used, result.elapsed_s
+                    prepared, conn, result.model_used, result.elapsed_s, lang=lang
                 )
         return result
     finally:
@@ -195,20 +248,22 @@ def _finish_pipeline_sync(
     extraction: ExtractionResult,
     model_used: str | None,
     elapsed_s: float | None,
+    lang: str = "es",
 ) -> pipeline.RunResult:
     conn = db.connect()
     try:
-        return pipeline.finish(extraction, conn, model_used, elapsed_s)
+        return pipeline.finish(extraction, conn, model_used, elapsed_s, lang=lang)
     finally:
         conn.close()
 
 
 def _check_ddinter_only_sync(
     reconciliation: Reconciliation,
+    lang: str = "es",
 ) -> interactions.InteractionReport:
     conn = db.connect()
     try:
-        medicines = interactions.medicines_from(reconciliation)
+        medicines = interactions.medicines_from(reconciliation, lang=lang)
         return interactions.find_interactions(conn, medicines)
     finally:
         conn.close()
@@ -216,12 +271,13 @@ def _check_ddinter_only_sync(
 
 def _check_interactions_sync(
     reconciliation: Reconciliation,
+    lang: str = "es",
 ) -> tuple[
     interactions.InteractionReport,
     dict[str, tuple[list[str], fda.LabelInfo | None]],
     dict[str, tuple[str, str]],
 ]:
-    report = _check_ddinter_only_sync(reconciliation)
+    report = _check_ddinter_only_sync(reconciliation, lang=lang)
 
     deadline = time.monotonic() + _INTERACTION_DEADLINE_S
     quotes_by_id: dict[str, tuple[list[str], fda.LabelInfo | None]] = {}
@@ -258,7 +314,7 @@ def _check_interactions_sync(
     explanations: dict[str, tuple[str, str]] = {}
     if explain_input:
         try:
-            explanations = explain.explain_pairs(explain_input, report)
+            explanations = explain.explain_pairs(explain_input, report, lang=lang)
         except Exception as exc:
             logger.warning("Interaction explanation failed: %s", exc)
             explanations = {}
@@ -284,6 +340,7 @@ def _build_revisar_context(
     edits: dict[tuple[int, str], str] | None = None,
     confirmed: set[tuple[int, str]] | None = None,
     alert_message: str | None = None,
+    lang: str = "es",
 ) -> dict[str, Any]:
     edits_map = edits or {}
     confirmed_set = confirmed or set()
@@ -298,7 +355,7 @@ def _build_revisar_context(
         med_label = (
             line.name_as_written.value
             or line.active_ingredient.value
-            or f"Línea {line_no}"
+            or i18n.t(lang, "med.line_fallback", n=line_no)
         ).strip()
 
         field_order: list[str] = []
@@ -323,12 +380,12 @@ def _build_revisar_context(
             fields.append(
                 {
                     "name": field_name,
-                    "label": review.FIELD_LABELS[field_name],
+                    "label": review.field_label(field_name, lang),
                     "value": fv.value,
                     "input_value": input_value,
                     "needs_review": needs_review,
                     "reason_text": (
-                        review.REASON_MESSAGES.get(item.reason, "")
+                        review.reason_message(item.reason, lang)
                         if item is not None
                         else ""
                     ),
@@ -362,7 +419,7 @@ def _build_revisar_context(
     return {
         "entries": entries,
         "extra_boxes": reconciliation.extra_boxes,
-        "flag_labels": FLAG_LABELS,
+        "flag_labels": _flag_labels(lang),
         "extraction_json": extraction_json,
         "model_used": model_used,
         "elapsed_s": elapsed_s,
@@ -374,6 +431,7 @@ def _build_revisar_context(
 
 def _build_alert_banner(
     report: interactions.InteractionReport | None,
+    lang: str = "es",
 ) -> tuple[str | None, bool]:
     if report is None:
         return None, False
@@ -387,22 +445,16 @@ def _build_alert_banner(
     has_major = any(alert.level == "Major" for alert in important)
     has_moderate = any(alert.level == "Moderate" for alert in important)
     if has_major:
-        levels.append("GRAVE")
+        levels.append(interactions.level_label("Major", lang) or "Major")
     if has_moderate:
-        levels.append("MODERADA")
+        levels.append(interactions.level_label("Moderate", lang) or "Moderate")
     level_label = " / ".join(levels)
 
     count = len(important)
     if count == 1:
-        text = (
-            f"Hay 1 alerta {level_label} entre sus medicamentos. "
-            "Véala en el paso 4."
-        )
+        text = i18n.t(lang, "banner.alert_one", levels=level_label)
     else:
-        text = (
-            f"Hay {count} alertas {level_label} entre sus medicamentos. "
-            "Véalas en el paso 4."
-        )
+        text = i18n.t(lang, "banner.alert_many", n=count, levels=level_label)
     return text, has_major
 
 
@@ -428,7 +480,9 @@ def _build_horario_context(
     result: pipeline.RunResult,
     confirmed_json: str,
     ddinter_report: interactions.InteractionReport | None = None,
+    lang: str = "es",
 ) -> dict[str, Any]:
+    slot_sections = _slot_sections(lang)
     slots: list[dict[str, Any]] = []
     prn_items: list[dict[str, Any]] = []
     unscheduled_review_names: list[str] = []
@@ -438,7 +492,7 @@ def _build_horario_context(
 
     if result.reconciliation is not None and result.schedule is not None:
         doses_by_slot: dict[str, list[dict[str, Any]]] = {
-            slot_key: [] for slot_key, _ in SLOT_SECTIONS
+            slot_key: [] for slot_key, _ in slot_sections
         }
         scheduled_line_nos: set[int] = set()
         for dose in result.schedule.doses:
@@ -450,11 +504,11 @@ def _build_horario_context(
                     "time_str": dose.time.strftime("%H:%M"),
                     "name": dose.name,
                     "dose_text": dose.dose_text,
-                    "tags": [_format_tag(tag) for tag in dose.tags],
+                    "tags": [_format_tag(tag, lang) for tag in dose.tags],
                 }
             )
 
-        for slot_key, slot_label in SLOT_SECTIONS:
+        for slot_key, slot_label in slot_sections:
             slots.append(
                 {
                     "key": slot_key,
@@ -470,7 +524,7 @@ def _build_horario_context(
                 {
                     "line_no": line_no,
                     "name": name,
-                    "tags": [_format_tag(tag) for tag in tags],
+                    "tags": [_format_tag(tag, lang) for tag in tags],
                 }
             )
 
@@ -485,7 +539,7 @@ def _build_horario_context(
                 label = (
                     line.name_as_written.value
                     or line.active_ingredient.value
-                    or f"Línea {line.line_no}"
+                    or i18n.t(lang, "med.line_fallback", n=line.line_no)
                 ).strip()
                 unscheduled_review_names.append(label)
 
@@ -496,26 +550,26 @@ def _build_horario_context(
     empty_schedule_reasons: list[str] = []
     if not has_scheduled_doses:
         if prn_items:
-            empty_schedule_reasons.append(
-                "Los medicamentos marcados como «solo si lo necesita» no tienen hora fija."
-            )
+            empty_schedule_reasons.append(i18n.t(lang, "schedule.empty_prn"))
         if unscheduled_review_names:
             empty_schedule_reasons.append(
-                "Falta una frecuencia reconocible en: "
-                + ", ".join(unscheduled_review_names)
-                + "."
+                i18n.t(
+                    lang,
+                    "schedule.empty_unrecognized",
+                    names=", ".join(unscheduled_review_names),
+                )
             )
         if not empty_schedule_reasons:
-            empty_schedule_reasons.append(
-                "Ningún medicamento tiene una frecuencia con horas fijas."
-            )
+            empty_schedule_reasons.append(i18n.t(lang, "schedule.empty_none"))
 
-    alert_banner_text, alert_banner_major = _build_alert_banner(ddinter_report)
+    alert_banner_text, alert_banner_major = _build_alert_banner(
+        ddinter_report, lang=lang
+    )
     scheduled_count = sum(len(slot["doses"]) for slot in slots)
 
     return {
         "result": result,
-        "flag_labels": FLAG_LABELS,
+        "flag_labels": _flag_labels(lang),
         "slots": slots,
         "scheduled_count": scheduled_count,
         "line_shapes": _line_shapes(result.reconciliation),
@@ -541,6 +595,7 @@ def _build_alertas_context(
         ]
         | None
     ) = None,
+    lang: str = "es",
 ) -> dict[str, Any]:
     line_index_map = _line_index_map(result.reconciliation)
     alerts_ctx: list[dict[str, Any]] = []
@@ -574,8 +629,8 @@ def _build_alertas_context(
             alerts_ctx.append(
                 {
                     "level": alert.level,
-                    "level_es": alert.level_es,
-                    "text_es": alert.text_es,
+                    "level_es": interactions.level_label(alert.level, lang),
+                    "text_es": interactions.level_text(alert.level, lang),
                     "a_label": alert.a.label,
                     "b_label": alert.b.label,
                     "a_glyph_index": a_glyph_index,
@@ -602,6 +657,7 @@ def _build_alertas_context(
         "unclassified": unclassified_ctx,
         "not_found_labels": not_found_labels,
         "interactions_checked": interactions_checked,
+        "pharmacist_note": interactions.pharmacist(lang),
     }
 
 
@@ -621,6 +677,7 @@ async def analizar(
     formula: UploadFile | None = File(default=None),
     cajas: list[UploadFile] | None = File(default=None),
 ):
+    lang = _request_lang(request)
     content_length = request.headers.get("content-length")
     if content_length:
         try:
@@ -628,11 +685,7 @@ async def analizar(
                 return templates.TemplateResponse(
                     request=request,
                     name="index.html",
-                    context={
-                        "error_message": (
-                            "Las fotos superan el tamaño máximo total de 60 MB."
-                        )
-                    },
+                    context={"error_message": i18n.t(lang, "error.too_large")},
                     status_code=413,
                 )
         except ValueError:
@@ -657,11 +710,7 @@ async def analizar(
             return templates.TemplateResponse(
                 request=request,
                 name="index.html",
-                context={
-                    "error_message": (
-                        "Las fotos superan el tamaño máximo total de 60 MB."
-                    )
-                },
+                context={"error_message": i18n.t(lang, "error.too_large")},
                 status_code=413,
             )
 
@@ -669,17 +718,15 @@ async def analizar(
             continue
 
         total_bytes += len(data)
-        raw_files.append((filename or "imagen", data))
+        raw_files.append(
+            (filename or i18n.t(lang, "upload.default_filename"), data)
+        )
 
     if not raw_files:
         return templates.TemplateResponse(
             request=request,
             name="index.html",
-            context={
-                "error_message": (
-                    "Seleccione al menos una foto de su fórmula o de las cajas."
-                )
-            },
+            context={"error_message": i18n.t(lang, "error.no_files")},
             status_code=400,
         )
 
@@ -688,8 +735,8 @@ async def analizar(
             request=request,
             name="index.html",
             context={
-                "error_message": (
-                    f"Puede subir como máximo {MAX_IMAGES} fotos por consulta."
+                "error_message": i18n.t(
+                    lang, "error.too_many_images", max_images=MAX_IMAGES
                 )
             },
             status_code=400,
@@ -715,11 +762,12 @@ async def ejemplo(request: Request):
 
 
 async def _analyze_files(request: Request, raw_files: list[tuple[str, bytes]]):
+    lang = _request_lang(request)
     prepared_images: list[ImageInput] = []
     for filename, data in raw_files:
         try:
             prepared = await run_in_threadpool(
-                pipeline.prepare_image, data, filename
+                pipeline.prepare_image, data, filename, lang
             )
         except ValueError as err:
             return templates.TemplateResponse(
@@ -730,7 +778,7 @@ async def _analyze_files(request: Request, raw_files: list[tuple[str, bytes]]):
             )
         prepared_images.append(prepared)
 
-    result = await run_in_threadpool(_run_pipeline_sync, prepared_images)
+    result = await run_in_threadpool(_run_pipeline_sync, prepared_images, lang)
     if (
         result.error_message
         or result.extraction is None
@@ -749,6 +797,7 @@ async def _analyze_files(request: Request, raw_files: list[tuple[str, bytes]]):
         items,
         result.model_used,
         result.elapsed_s,
+        lang=lang,
     )
     return templates.TemplateResponse(
         request=request,
@@ -759,6 +808,7 @@ async def _analyze_files(request: Request, raw_files: list[tuple[str, bytes]]):
 
 @app.post("/confirmar", response_class=HTMLResponse)
 async def confirmar(request: Request):
+    lang = _request_lang(request)
     form = await request.form()
     raw_extraction_json = form.get("extraction_json")
     raw_model_used = form.get("model_used")
@@ -774,7 +824,7 @@ async def confirmar(request: Request):
     extraction = _parse_extraction_json(raw_extraction_json)
     if extraction is None:
         return _error_response(
-            request, "No se pudieron leer los datos de la fórmula.", status_code=400
+            request, i18n.t(lang, "error.read_formula"), status_code=400
         )
 
     edits: dict[tuple[int, str], str] = {}
@@ -798,7 +848,7 @@ async def confirmar(request: Request):
     missing = review.missing_confirmations(required_items, confirmed)
 
     if missing:
-        alert_message = f"Faltan {len(missing)} por revisar."
+        alert_message = i18n.t(lang, "error.missing_review", n=len(missing))
         context = _build_revisar_context(
             prepared,
             pre_reconciliation,
@@ -808,6 +858,7 @@ async def confirmar(request: Request):
             edits=edits,
             confirmed=confirmed,
             alert_message=alert_message,
+            lang=lang,
         )
         return templates.TemplateResponse(
             request=request,
@@ -818,14 +869,14 @@ async def confirmar(request: Request):
 
     edited_extraction = review.apply_edits(prepared, edits)
     result = await run_in_threadpool(
-        _finish_pipeline_sync, edited_extraction, model_used, elapsed_s
+        _finish_pipeline_sync, edited_extraction, model_used, elapsed_s, lang
     )
 
     ddinter_report: interactions.InteractionReport | None = None
     if result.reconciliation is not None:
         try:
             ddinter_report = await run_in_threadpool(
-                _check_ddinter_only_sync, result.reconciliation
+                _check_ddinter_only_sync, result.reconciliation, lang
             )
         except Exception as exc:
             logger.warning("DDInter check failed during /confirmar: %s", exc)
@@ -833,7 +884,10 @@ async def confirmar(request: Request):
 
     confirmed_json = edited_extraction.model_dump_json()
     context = _build_horario_context(
-        result, confirmed_json=confirmed_json, ddinter_report=ddinter_report
+        result,
+        confirmed_json=confirmed_json,
+        ddinter_report=ddinter_report,
+        lang=lang,
     )
     return templates.TemplateResponse(
         request=request,
@@ -844,6 +898,7 @@ async def confirmar(request: Request):
 
 @app.post("/alertas", response_class=HTMLResponse)
 async def alertas(request: Request):
+    lang = _request_lang(request)
     form = await request.form()
     raw_confirmed_json = form.get("confirmed_json")
     raw_model_used = form.get("model_used")
@@ -859,24 +914,26 @@ async def alertas(request: Request):
     extraction = _parse_extraction_json(raw_confirmed_json)
     if extraction is None:
         return _error_response(
-            request, "No se pudieron leer los datos de la fórmula.", status_code=400
+            request, i18n.t(lang, "error.read_formula"), status_code=400
         )
 
     result = await run_in_threadpool(
-        _finish_pipeline_sync, extraction, model_used, elapsed_s
+        _finish_pipeline_sync, extraction, model_used, elapsed_s, lang
     )
 
     interaction_data = None
     if result.reconciliation is not None:
         try:
             interaction_data = await run_in_threadpool(
-                _check_interactions_sync, result.reconciliation
+                _check_interactions_sync, result.reconciliation, lang
             )
         except Exception as exc:
             logger.warning("Interaction check failed during /alertas: %s", exc)
             interaction_data = None
 
-    context = _build_alertas_context(result, interaction_data=interaction_data)
+    context = _build_alertas_context(
+        result, interaction_data=interaction_data, lang=lang
+    )
     return templates.TemplateResponse(
         request=request,
         name="alertas.html",
@@ -886,6 +943,7 @@ async def alertas(request: Request):
 
 @app.post("/horario.png")
 async def horario_png(request: Request):
+    lang = _request_lang(request)
     form = await request.form()
     raw_confirmed_json = form.get("confirmed_json")
     raw_size = form.get("size")
@@ -893,7 +951,7 @@ async def horario_png(request: Request):
 
     if size_str not in ("phone", "print"):
         return PlainTextResponse(
-            "El tamaño solicitado no es válido.",
+            i18n.t(lang, "error.invalid_size"),
             status_code=400,
         )
     size: Literal["phone", "print"] = "phone" if size_str == "phone" else "print"
@@ -901,22 +959,28 @@ async def horario_png(request: Request):
     extraction = _parse_extraction_json(raw_confirmed_json)
     if extraction is None:
         return PlainTextResponse(
-            "No se pudieron leer los datos de la fórmula.",
+            i18n.t(lang, "error.read_formula"),
             status_code=400,
         )
 
-    result = await run_in_threadpool(_finish_pipeline_sync, extraction, None, None)
+    result = await run_in_threadpool(
+        _finish_pipeline_sync, extraction, None, None, lang
+    )
 
     alert_tuples: list[tuple[str, str, str]] = []
     if result.reconciliation is not None:
         try:
             ddinter_report = await run_in_threadpool(
-                _check_ddinter_only_sync, result.reconciliation
+                _check_ddinter_only_sync, result.reconciliation, lang
             )
             for alert in ddinter_report.alerts:
                 if alert.level in ("Major", "Moderate"):
                     alert_tuples.append(
-                        (alert.level_es or alert.level, alert.a.label, alert.b.label)
+                        (
+                            interactions.level_label(alert.level, lang) or alert.level,
+                            alert.a.label,
+                            alert.b.label,
+                        )
                     )
         except Exception as exc:
             logger.warning("DDInter check failed during /horario.png: %s", exc)
@@ -933,9 +997,12 @@ async def horario_png(request: Request):
         alert_tuples,
         today_colombia,
         size,
+        lang,
     )
 
-    filename = "mi-horario-telefono.png" if size == "phone" else "mi-horario-a4.png"
+    filename = i18n.t(
+        lang, "filename.png_phone" if size == "phone" else "filename.png_print"
+    )
     return Response(
         content=png_bytes,
         media_type="image/png",
@@ -946,17 +1013,18 @@ async def horario_png(request: Request):
 
 
 @app.post("/calendario.ics")
-async def calendario_ics(lines_json: str = Form(...)):
+async def calendario_ics(request: Request, lines_json: str = Form(...)):
+    lang = _request_lang(request)
     try:
-        lines = pipeline.lines_from_json(lines_json)
+        lines = pipeline.lines_from_json(lines_json, lang=lang)
     except (ValueError, ValidationError):
         return PlainTextResponse(
-            "No se pudieron leer los datos de la fórmula para generar el calendario.",
+            i18n.t(lang, "error.read_formula_calendar"),
             status_code=400,
         )
 
     today_colombia = datetime.now(BOGOTA).date()
-    ics_content = pipeline.ics_for(lines, today_colombia)
+    ics_content = pipeline.ics_for(lines, today_colombia, lang=lang)
     return Response(
         content=ics_content,
         media_type="text/calendar",

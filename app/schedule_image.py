@@ -12,6 +12,7 @@ from typing import Literal
 
 from PIL import Image, ImageDraw, ImageFont
 
+from app import i18n
 from app.schedule import Slot, build_schedule
 from app.schemas import PrescriptionLine
 
@@ -31,28 +32,22 @@ MED_COLORS: tuple[str, ...] = (
     "#7A5C1E",
 )
 
-SLOT_COLUMNS: tuple[tuple[Slot, str], ...] = (
-    ("manana", "MAÑANA"),
-    ("mediodia", "MEDIODÍA"),
-    ("tarde", "TARDE"),
-    ("noche", "NOCHE"),
+_SLOT_KEYS: tuple[Slot, ...] = ("manana", "mediodia", "tarde", "noche")
+
+SLOT_COLUMNS: tuple[tuple[Slot, str], ...] = tuple(
+    (slot_key, i18n.t(i18n.DEFAULT, f"png.col.{slot_key}"))
+    for slot_key in _SLOT_KEYS
 )
 
-SPANISH_MONTHS: tuple[str, ...] = (
-    "",
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre",
-)
+_LEVEL_KEY_MAP: dict[str, str] = {
+    "MAJOR": "level.major",
+    "GRAVE": "level.major",
+    "SEVERE": "level.major",
+    "MODERATE": "level.moderate",
+    "MODERADA": "level.moderate",
+    "MINOR": "level.minor",
+    "LEVE": "level.minor",
+}
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FONTS_DIR = BASE_DIR / "static" / "fonts"
@@ -119,18 +114,29 @@ class ScheduleLayout:
     _text_ops: list[_TextOp]
 
 
+def _slot_columns(lang: str = "es") -> tuple[tuple[Slot, str], ...]:
+    return tuple(
+        (slot_key, i18n.t(lang, f"png.col.{slot_key}")) for slot_key in _SLOT_KEYS
+    )
+
+
+def _format_date_line(start: date, lang: str = "es") -> str:
+    month_name = i18n.t(lang, f"month.{start.month}")
+    return i18n.t(lang, "png.date", day=start.day, month=month_name, year=start.year)
+
+
 def _normalize_plain(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text)
     stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
     return stripped.lower()
 
 
-def _format_tag(tag: str) -> str:
+def _format_tag(tag: str, lang: str = "es") -> str:
     if tag == "ayunas":
-        return "en ayunas"
+        return i18n.t(lang, "tag.ayunas")
     match = _MAX_CADA_RE.match(tag)
     if match:
-        return f"máximo cada {match.group(1)} horas"
+        return i18n.t(lang, "tag.max_cada", hours=match.group(1))
     return tag
 
 
@@ -354,10 +360,11 @@ def _fit_text(
     return ([ln for ln in final_lines if ln], font, lo)
 
 
-def _build_row_specs(lines: list[PrescriptionLine]) -> tuple[
-    list[_RowSpec], list[tuple[str, list[str]]]
-]:
-    schedule = build_schedule(lines)
+def _build_row_specs(
+    lines: list[PrescriptionLine],
+    lang: str = "es",
+) -> tuple[list[_RowSpec], list[tuple[str, list[str]]]]:
+    schedule = build_schedule(lines, lang=lang)
     doses_by_line: dict[int, list] = {}
     for dose in schedule.doses:
         doses_by_line.setdefault(dose.line_no, []).append(dose)
@@ -371,19 +378,19 @@ def _build_row_specs(lines: list[PrescriptionLine]) -> tuple[
         name = (
             line.name_as_written.value
             or line.active_ingredient.value
-            or f"Línea {line.line_no}"
+            or i18n.t(lang, "med.line_fallback", n=line.line_no)
         ).strip()
         strength = (line.strength.value or "").strip()
         name = _short_name(name, strength)
 
         tags: list[str] = []
         if any("ayunas" in d.tags for d in line_doses):
-            tags.append("en ayunas")
+            tags.append(i18n.t(lang, "tag.ayunas"))
         if _mentions_food(line.instructions.value):
-            tags.append("con las comidas")
+            tags.append(i18n.t(lang, "tag.with_food"))
 
         slot_entries: dict[Slot, list[tuple[str, str]]] = {
-            slot_key: [] for slot_key, _ in SLOT_COLUMNS
+            slot_key: [] for slot_key in _SLOT_KEYS
         }
         for dose in line_doses:
             slot_entries[dose.slot].append(
@@ -403,7 +410,7 @@ def _build_row_specs(lines: list[PrescriptionLine]) -> tuple[
 
     prn_items: list[tuple[str, list[str]]] = []
     for _, name, raw_tags in schedule.prn:
-        formatted = [_format_tag(t) for t in raw_tags]
+        formatted = [_format_tag(t, lang) for t in raw_tags]
         prn_items.append((_bare_name(name), formatted))
 
     return rows, prn_items
@@ -431,7 +438,9 @@ def _layout_pass(
     start: date,
     size: Literal["phone", "print"],
     compact: float,
+    lang: str = "es",
 ) -> tuple[ScheduleLayout, int]:
+    slot_columns = _slot_columns(lang)
     if size == "phone":
         width = 1080
         base_height = 1920
@@ -545,9 +554,14 @@ def _layout_pass(
     y = margin_y
     header_cell_top = y
     kicker_lines, kicker_font, kicker_used = _fit_text(
-        "MI HORARIO DE MEDICAMENTOS", "mono", kicker_px, max(16, kicker_px - 8), inner_w, 1
+        i18n.t(lang, "png.title"),
+        "mono",
+        kicker_px,
+        max(16, kicker_px - 8),
+        inner_w,
+        1,
     )
-    date_str = f"Desde el {start.day} de {SPANISH_MONTHS[start.month]} de {start.year}"
+    date_str = _format_date_line(start, lang)
     date_lines, date_font, date_used = _fit_text(
         date_str, "display", date_px, max(20, date_px - 10), inner_w, 1
     )
@@ -568,12 +582,12 @@ def _layout_pass(
     header_rule_y = header_cell_top + header_h + max(10, round(14 * s))
     y = header_rule_y + max(12, round(16 * s))
 
-    # 2. Grid header row (icons + MAÑANA / MEDIODÍA / TARDE / NOCHE)
+    # 2. Grid header row (icons + slot columns)
     grid_top = y
     icon_band_h = max(32, round(46 * s))
     hdr_label_h = 0
     col_hdr_layouts: list[tuple[list[str], ImageFont.FreeTypeFont | ImageFont.ImageFont, int]] = []
-    for _, label in SLOT_COLUMNS:
+    for _, label in slot_columns:
         lns, fnt, fpx = _fit_text(
             label, "mono", col_hdr_px, max(14, col_hdr_px - 8), slot_col_w - 2 * cell_pad_x, 1
         )
@@ -581,7 +595,12 @@ def _layout_pass(
         hdr_label_h = max(hdr_label_h, _measure_block_height(lns, fnt, line_gap))
 
     med_hdr_lines, med_hdr_font, med_hdr_px = _fit_text(
-        "MEDICAMENTO", "mono", col_hdr_px, max(14, col_hdr_px - 8), med_col_w - 2 * cell_pad_x, 1
+        i18n.t(lang, "png.col.medicine"),
+        "mono",
+        col_hdr_px,
+        max(14, col_hdr_px - 8),
+        med_col_w - 2 * cell_pad_x,
+        1,
     )
     hdr_label_h = max(hdr_label_h, _measure_block_height(med_hdr_lines, med_hdr_font, line_gap))
     header_row_h = cell_pad_y + icon_band_h + max(4, round(6 * s)) + hdr_label_h + cell_pad_y
@@ -661,7 +680,7 @@ def _layout_pass(
             ],
         ] = {}
         max_slot_h = 0
-        for slot_key, _ in SLOT_COLUMNS:
+        for slot_key, _ in slot_columns:
             entries = row.slot_entries[slot_key]
             prep_entries = []
             slot_h = 0
@@ -713,7 +732,7 @@ def _layout_pass(
                 ty += add_text(ln, tx, ty, tfnt, "mono", tpx, COBALT, left_cell)
 
         # Slot cells placement
-        for s_idx, (slot_key, _) in enumerate(SLOT_COLUMNS):
+        for s_idx, (slot_key, _) in enumerate(slot_columns):
             cx0 = col_xs[s_idx + 1]
             cx1 = col_xs[s_idx + 2]
             slot_cell = (cx0, cur_y, cx1, row_bottom)
@@ -754,7 +773,7 @@ def _layout_pass(
     grid_rect = (margin_x, grid_top, margin_x + inner_w, grid_bottom)
     y = grid_bottom + section_gap
 
-    # 4. PRN strip ("Solo si lo necesita")
+    # 4. PRN strip
     prn_rect: tuple[int, int, int, int] | None = None
     prn_names: list[str] = []
     if prn_items:
@@ -763,7 +782,7 @@ def _layout_pass(
         strip_inner_w = inner_w - 2 * strip_pad_x
 
         prn_title_lines, prn_title_font, prn_title_px = _fit_text(
-            "Solo si lo necesita",
+            i18n.t(lang, "png.prn_title"),
             "display",
             strip_title_px,
             max(18, strip_title_px - 8),
@@ -830,9 +849,12 @@ def _layout_pass(
         alert_pad_x = max(10, round(14 * u))
         alert_pad_y = max(8, round(10 * s))
         alert_inner_w = inner_w - 2 * alert_pad_x
-        for level_es, label_a, label_b in alerts:
-            level_up = level_es.strip().upper()
-            prefix = "!!" if level_up == "GRAVE" else "!"
+        for raw_level, label_a, label_b in alerts:
+            raw_up = raw_level.strip().upper()
+            level_key = _LEVEL_KEY_MAP.get(raw_up)
+            level_up = i18n.t(lang, level_key) if level_key is not None else raw_up
+            is_major = level_key == "level.major"
+            prefix = "!!" if is_major else "!"
             text_line = f"{prefix} {level_up}  {_bare_name(label_a)} + {_bare_name(label_b)}"
             alns, afnt, apx = _fit_text(
                 text_line,
@@ -849,7 +871,7 @@ def _layout_pass(
             )
             arect = (margin_x, y, margin_x + inner_w, y + ah)
             alert_rects.append((arect, level_up))
-            fg = PAPER if level_up == "GRAVE" else INK
+            fg = PAPER if is_major else INK
             ay = y + alert_pad_y
             for idx_ln, ln in enumerate(alns):
                 if idx_ln > 0:
@@ -866,7 +888,7 @@ def _layout_pass(
                 )
             y = arect[3] + max(6, round(8 * s))
 
-        note_text = "Hable con su farmacéutico sobre estas combinaciones."
+        note_text = i18n.t(lang, "png.alerts_note")
         nlns, nfnt, npx = _fit_text(
             note_text, "mono", strip_body_px, max(16, strip_body_px - 8), inner_w, 2
         )
@@ -881,9 +903,9 @@ def _layout_pass(
 
     # 6. Footer
     footer_lines_raw = (
-        "Revise este horario con su farmacéutico.",
-        "Información, no consejo médico.",
-        "Hecho con MediClaro",
+        i18n.t(lang, "png.footer_1"),
+        i18n.t(lang, "png.footer_2"),
+        i18n.t(lang, "png.footer_3"),
     )
     footer_prepared: list[tuple[list[str], ImageFont.FreeTypeFont | ImageFont.ImageFont, int]] = []
     footer_h = 0
@@ -949,13 +971,16 @@ def _layout(
     alerts: list[tuple[str, str, str]],
     start: date,
     size: Literal["phone", "print"],
+    lang: str = "es",
 ) -> ScheduleLayout:
-    rows, prn_items = _build_row_specs(lines)
+    rows, prn_items = _build_row_specs(lines, lang=lang)
     target_h = 1920 if size == "phone" else 3508
     min_compact = 0.72 if size == "phone" else 0.55
 
     compact = 1.0
-    layout, needed_h = _layout_pass(rows, prn_items, alerts, start, size, compact)
+    layout, needed_h = _layout_pass(
+        rows, prn_items, alerts, start, size, compact, lang=lang
+    )
     if needed_h <= target_h:
         # Short schedules: grow the type so the card fills the page instead
         # of leaving the bottom half empty (easier to read on a lock screen
@@ -963,14 +988,18 @@ def _layout(
         grow = compact
         while grow < 1.6:
             grow = round(grow + 0.1, 3)
-            bigger, bigger_h = _layout_pass(rows, prn_items, alerts, start, size, grow)
+            bigger, bigger_h = _layout_pass(
+                rows, prn_items, alerts, start, size, grow, lang=lang
+            )
             if bigger_h > round(target_h * 0.9):
                 break
             layout = bigger
         return layout
     while needed_h > target_h and compact > min_compact:
         compact = max(min_compact, round(compact - 0.06, 3))
-        layout, needed_h = _layout_pass(rows, prn_items, alerts, start, size, compact)
+        layout, needed_h = _layout_pass(
+            rows, prn_items, alerts, start, size, compact, lang=lang
+        )
         if compact == min_compact:
             break
     return layout
@@ -1110,9 +1139,10 @@ def render_schedule_png(
     alerts: list[tuple[str, str, str]],
     start: date,
     size: Literal["phone", "print"],
+    lang: str = "es",
 ) -> bytes:
     """Render a deterministic AHRQ-style pill card PNG for phone (1080x1920) or A4 print."""
-    layout = _layout(lines, alerts, start, size)
+    layout = _layout(lines, alerts, start, size, lang=lang)
     img = Image.new("RGB", (layout.width, layout.height), PAPER)
     draw = ImageDraw.Draw(img)
 
@@ -1147,7 +1177,7 @@ def render_schedule_png(
     # Column header icons
     icon_r = max(12, round(18 * u))
     icon_cy = gy0 + max(18, round(28 * u))
-    for idx, (slot_key, _) in enumerate(SLOT_COLUMNS):
+    for idx, slot_key in enumerate(_SLOT_KEYS):
         cx = (layout.col_xs[idx + 1] + layout.col_xs[idx + 2]) // 2
         _draw_slot_icon(draw, slot_key, cx, icon_cy, icon_r, border)
 
@@ -1167,7 +1197,7 @@ def render_schedule_png(
     # Alerts strip boxes
     for arect, level_up in layout.alert_rects:
         ax0, ay0, ax1, ay1 = arect
-        if level_up == "GRAVE":
+        if _LEVEL_KEY_MAP.get(level_up.strip().upper()) == "level.major":
             draw.rectangle([ax0, ay0, ax1, ay1], fill=STAMP_RED, outline=INK, width=border)
         else:
             draw.rectangle([ax0, ay0, ax1, ay1], fill=PAPER, outline=INK, width=border)

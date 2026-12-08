@@ -17,7 +17,12 @@
   function updateState() {
     var remaining = 0;
     for (var i = 0; i < requiredChecks.length; i++) {
-      if (!requiredChecks[i].checked) {
+      var check = requiredChecks[i];
+      var row = typeof check.closest === "function" ? check.closest(".field-row--review") : null;
+      if (row) {
+        row.classList.toggle("is-confirmed", check.checked);
+      }
+      if (!check.checked) {
         remaining += 1;
       }
     }

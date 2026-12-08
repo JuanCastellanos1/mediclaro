@@ -1,4 +1,4 @@
-{% from "_macros.html" import med_glyph %}
+{% from "_macros.html" import med_glyph, pill_art %}
 {% from "_steps.html" import steps %}
 <!DOCTYPE html>
 <html lang="es">
@@ -39,122 +39,111 @@
       </section>
       {% endif %}
 
-      <section class="results-section" aria-labelledby="heading-confirmada">
-        <h2 id="heading-confirmada">Su fórmula confirmada</h2>
-        {% if result.reconciliation and result.reconciliation.lines %}
-        <ul class="confirmed-list">
-          {% for lr in result.reconciliation.lines %}
-          {% set line = lr.line %}
-          {% set med_name = line.name_as_written.value or line.active_ingredient.value or ("Línea " ~ line.line_no) %}
-          <li class="confirmed-item">
-            <div class="confirmed-header">
-              <div class="confirmed-title">
-                {{ med_glyph(line_index_map.get(line.line_no, loop.index0), 24) }}
-                <strong class="confirmed-name">{{ med_name }}</strong>
-              </div>
-              {% if lr.cum is not none %}
-              <span class="stamp stamp--verified stamp--compact">VERIFICADO INVIMA</span>
-              {% else %}
-              <span class="stamp stamp--unverified stamp--compact">NO VERIFICADO</span>
-              {% endif %}
-            </div>
-            <p class="confirmed-meta mono">
-              {% if line.strength.value %}{{ line.strength.value }}{% endif %}
-              {% if line.strength.value and (line.dose.value or line.frequency.value) %} · {% endif %}
-              {% if line.dose.value %}{{ line.dose.value }}{% endif %}
-              {% if line.dose.value and line.frequency.value %} · {% endif %}
-              {% if line.frequency.value %}{{ line.frequency.value }}{% endif %}
-              {% if line.duration.value %} · {{ line.duration.value }}{% endif %}
-            </p>
-            {% if line.instructions.value %}
-            <p class="confirmed-instructions">{{ line.instructions.value }}</p>
-            {% endif %}
-            {% set extra_flags = [] %}
-            {% for flag in lr.flags %}
-              {% if flag != "NOT_VERIFIED" and flag != "NEEDS_REVIEW" %}
-                {% set _ = extra_flags.append(flag) %}
-              {% endif %}
-            {% endfor %}
-            {% if extra_flags %}
-            <ul class="flag-list">
-              {% for flag in extra_flags %}
-              <li class="flag flag--warn">
-                <span class="flag-marker" aria-hidden="true">[!]</span>
-                {{ flag_labels.get(flag, flag) }}
+      <section class="results-section" aria-labelledby="heading-pastillero">
+        <h2 id="heading-pastillero">Pastillero de hoy</h2>
+
+        {% if has_scheduled_doses %}
+        <div class="day-progress">
+          <p class="day-progress-text mono">
+            <span id="taken-count">0</span> de {{ scheduled_count }} tomas hoy
+          </p>
+          <div
+            class="day-progress-track"
+            id="taken-progress"
+            role="progressbar"
+            aria-label="Tomas completadas hoy"
+            aria-valuemin="0"
+            aria-valuemax="{{ scheduled_count }}"
+            aria-valuenow="0"
+          >
+            <div class="day-progress-fill" id="taken-progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="all-done-card" id="all-done" role="status" hidden>
+          <span class="all-done-stamp mono">TODAS LAS TOMAS DE HOY</span>
+          <p class="all-done-text">Buen trabajo. Mañana empieza de nuevo.</p>
+        </div>
+
+        <div class="pastillero">
+          {% for slot in slots %}
+          {% if slot.doses %}
+          <section class="slot-section" aria-labelledby="slot-{{ slot.key }}">
+            <header class="slot-header">
+              <span class="slot-icon" aria-hidden="true">
+                {% if slot.key == "manana" %}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <line x1="3" y1="18" x2="21" y2="18" stroke="currentColor" stroke-width="1.75"/>
+                  <path d="M7 18A5 5 0 0 1 17 18" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="12" y1="6" x2="12" y2="9" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="5.6" y1="10.6" x2="7.7" y2="12.7" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="18.4" y1="10.6" x2="16.3" y2="12.7" stroke="currentColor" stroke-width="1.75"/>
+                </svg>
+                {% elif slot.key == "mediodia" %}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="12" y1="3" x2="12" y2="5.5" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="12" y1="18.5" x2="12" y2="21" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="3" y1="12" x2="5.5" y2="12" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="18.5" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="5.6" y1="5.6" x2="7.4" y2="7.4" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="16.6" y1="16.6" x2="18.4" y2="18.4" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="18.4" y1="5.6" x2="16.6" y2="7.4" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="7.4" y1="16.6" x2="5.6" y2="18.4" stroke="currentColor" stroke-width="1.75"/>
+                </svg>
+                {% elif slot.key == "tarde" %}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <line x1="3" y1="16" x2="21" y2="16" stroke="currentColor" stroke-width="1.75"/>
+                  <path d="M7.5 16A4.5 4.5 0 0 1 16.5 16" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="6" y1="19.5" x2="18" y2="19.5" stroke="currentColor" stroke-width="1.5"/>
+                  <line x1="12" y1="7" x2="12" y2="9.5" stroke="currentColor" stroke-width="1.75"/>
+                </svg>
+                {% else %}
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <path d="M18.5 14.5A6.8 6.8 0 0 1 9.5 5.5A7.2 7.2 0 1 0 18.5 14.5Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+                </svg>
+                {% endif %}
+              </span>
+              <h3 class="slot-heading" id="slot-{{ slot.key }}">{{ slot.label }}</h3>
+              <span class="slot-time-chip mono">{{ slot.doses[0].time_str }}</span>
+            </header>
+
+            <ul class="dose-list">
+              {% for dose in slot.doses %}
+              <li class="dose-item">
+                <button type="button" class="dose-toggle" aria-pressed="false">
+                  <span class="dose-art">
+                    {{ pill_art(line_index_map.get(dose.line_no, 0), line_shapes.get(dose.line_no), 56) }}
+                  </span>
+                  <span class="dose-info">
+                    <span class="dose-name">{{ dose.name }}</span>
+                    <span class="dose-meta-line">
+                      <span class="dose-time mono">{{ dose.time_str }}</span>
+                      {% if dose.dose_text %}
+                      <span class="dose-sep" aria-hidden="true">·</span>
+                      <span class="dose-amount mono">{{ dose.dose_text }}</span>
+                      {% endif %}
+                    </span>
+                    {% if dose.tags %}
+                    <span class="dose-tags">
+                      {% for tag in dose.tags %}
+                      <span class="dose-chip">{{ tag }}</span>
+                      {% endfor %}
+                    </span>
+                    {% endif %}
+                    <span class="dose-taken-stamp mono" aria-hidden="true">TOMADA</span>
+                  </span>
+                  <span class="dose-check" aria-hidden="true">
+                    <svg class="dose-check-icon" width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                      <path d="M4.5 11.5L9 16L17.5 6.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"/>
+                    </svg>
+                  </span>
+                </button>
               </li>
               {% endfor %}
             </ul>
-            {% endif %}
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <p>No se encontraron líneas de medicamentos en las imágenes.</p>
-        {% endif %}
-      </section>
-
-      {% if result.reconciliation and result.reconciliation.extra_boxes %}
-      <section class="results-section" aria-labelledby="heading-extra-boxes">
-        <h2 id="heading-extra-boxes">Cajas adicionales</h2>
-        <ul class="extra-boxes-list">
-          {% for box_res in result.reconciliation.extra_boxes %}
-          <li class="extra-box-item">
-            <div class="extra-box-title">
-              <strong>
-                {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or ("Caja " ~ (box_res.box.image_index + 1)) }}
-              </strong>
-              {% if box_res.box.strength.value %}
-              <span class="mono">{{ box_res.box.strength.value }}</span>
-              {% endif %}
-            </div>
-            <ul class="flag-list">
-              {% if box_res.cum is not none %}
-              <li class="flag flag--ok">VERIFICADO INVIMA</li>
-              {% endif %}
-              {% for flag in box_res.flags %}
-              <li class="flag flag--warn"><span class="flag-marker" aria-hidden="true">[!]</span> {{ flag_labels.get(flag, flag) }}</li>
-              {% endfor %}
-            </ul>
-          </li>
-          {% endfor %}
-        </ul>
-      </section>
-      {% endif %}
-
-      <section class="results-section" aria-labelledby="heading-pastillero">
-        <h2 id="heading-pastillero">Pastillero de hoy</h2>
-        {% if has_scheduled_doses %}
-        <div class="pastillero">
-          {% for slot in slots %}
-          <section class="slot-section" aria-labelledby="slot-{{ slot.key }}">
-            <h3 class="slot-lid mono" id="slot-{{ slot.key }}">{{ slot.label }}</h3>
-            <div class="slot-well">
-              {% if slot.doses %}
-              <ul class="dose-list">
-                {% for dose in slot.doses %}
-                <li class="dose-item">
-                  <button type="button" class="dose-toggle" aria-pressed="false">
-                    <span class="dose-top">
-                      {{ med_glyph(line_index_map.get(dose.line_no, 0), 22) }}
-                      <span class="dose-time mono">{{ dose.time_str }}</span>
-                    </span>
-                    <span class="dose-name">{{ dose.name }}</span>
-                    {% if dose.dose_text %}
-                    <span class="dose-amount mono">{{ dose.dose_text }}</span>
-                    {% endif %}
-                    {% if dose.tags %}
-                    <span class="dose-tags">({{ dose.tags | join(", ") }})</span>
-                    {% endif %}
-                    <span class="dose-taken-badge mono" aria-hidden="true">✓ tomada</span>
-                  </button>
-                </li>
-                {% endfor %}
-              </ul>
-              {% else %}
-              <p class="slot-empty">Vacío</p>
-              {% endif %}
-            </div>
           </section>
+          {% endif %}
           {% endfor %}
         </div>
         {% else %}
@@ -170,23 +159,6 @@
         </div>
         {% endif %}
 
-        {% if prn_items %}
-        <section class="prn-section" aria-labelledby="heading-prn">
-          <h3 id="heading-prn">Solo si lo necesita</h3>
-          <ul class="dose-list">
-            {% for item in prn_items %}
-            <li class="dose-item dose-item--prn">
-              {{ med_glyph(line_index_map.get(item.line_no, 0), 22) }}
-              <span class="dose-name">{{ item.name }}</span>
-              {% if item.tags %}
-              <span class="dose-tags">({{ item.tags | join(", ") }})</span>
-              {% endif %}
-            </li>
-            {% endfor %}
-          </ul>
-        </section>
-        {% endif %}
-
         {% if unscheduled_review_names %}
         <p class="review-note">
           Estos medicamentos no se programaron hasta que usted confirme los datos: {{ unscheduled_review_names | join(", ") }}.
@@ -194,43 +166,157 @@
         {% endif %}
       </section>
 
+      {% if prn_items %}
+      <section class="results-section prn-section" aria-labelledby="heading-prn">
+        <h2 id="heading-prn">Solo si lo necesita</h2>
+        <ul class="dose-list">
+          {% for item in prn_items %}
+          <li class="dose-item dose-item--prn">
+            <span class="dose-art">
+              {{ pill_art(line_index_map.get(item.line_no, 0), line_shapes.get(item.line_no), 56) }}
+            </span>
+            <span class="dose-info">
+              <span class="dose-name">{{ item.name }}</span>
+              {% if item.tags %}
+              <span class="dose-prn-note">({{ item.tags | join(", ") }})</span>
+              {% endif %}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
       <section class="results-section" aria-labelledby="heading-guardar">
         <h2 id="heading-guardar">Guardar o imprimir su horario</h2>
         <div class="horario-actions">
-          <form class="action-form" id="download-phone-form" method="post" action="/horario.png">
-            <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
-            <input type="hidden" name="size" value="phone">
-            <button class="submit-button" type="submit">
-              Descargar mi horario
-            </button>
-          </form>
+          <div class="sticky-bar">
+            <form class="action-form" id="download-phone-form" method="post" action="/horario.png">
+              <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
+              <input type="hidden" name="size" value="phone">
+              <button class="submit-button" type="submit">
+                Descargar mi horario
+              </button>
+            </form>
+          </div>
 
-          <form class="action-form" method="post" action="/horario.png">
-            <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
-            <input type="hidden" name="size" value="print">
-            <button class="secondary-button" type="submit">
-              Versión para imprimir (A4)
-            </button>
-          </form>
+          <div class="secondary-actions-grid">
+            <form class="action-form" method="post" action="/horario.png">
+              <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
+              <input type="hidden" name="size" value="print">
+              <button class="secondary-button" type="submit">
+                Versión para imprimir (A4)
+              </button>
+            </form>
 
-          {% if lines_json %}
-          <form class="action-form calendar-form" method="post" action="/calendario.ics">
-            <input type="hidden" name="lines_json" value="{{ lines_json }}">
-            <button class="secondary-button" type="submit">
-              Agregar al calendario (.ics)
-            </button>
-          </form>
-          {% endif %}
+            {% if lines_json %}
+            <form class="action-form calendar-form" method="post" action="/calendario.ics">
+              <input type="hidden" name="lines_json" value="{{ lines_json }}">
+              <button class="secondary-button" type="submit">
+                Agregar al calendario (.ics)
+              </button>
+            </form>
+            {% endif %}
 
-          <form class="action-form" method="post" action="/alertas">
-            <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
-            <input type="hidden" name="model_used" value="{{ result.model_used or '' }}">
-            <input type="hidden" name="elapsed_s" value="{{ result.elapsed_s if result.elapsed_s is not none else '' }}">
-            <button class="secondary-button" type="submit">
-              Ver alertas (paso 4)
-            </button>
-          </form>
+            <form class="action-form" method="post" action="/alertas">
+              <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
+              <input type="hidden" name="model_used" value="{{ result.model_used or '' }}">
+              <input type="hidden" name="elapsed_s" value="{{ result.elapsed_s if result.elapsed_s is not none else '' }}">
+              <button class="secondary-button" type="submit">
+                Ver alertas (paso 4)
+              </button>
+            </form>
+          </div>
         </div>
+      </section>
+
+      <section class="results-section" aria-label="Su fórmula confirmada">
+        {% set line_count = result.reconciliation.lines | length if (result.reconciliation and result.reconciliation.lines) else 0 %}
+        <details class="confirmed-details">
+          <summary class="confirmed-summary">
+            Su fórmula confirmada ({{ line_count }} {{ "medicamento" if line_count == 1 else "medicamentos" }})
+          </summary>
+          <div class="confirmed-details-body">
+            {% if result.reconciliation and result.reconciliation.lines %}
+            <ul class="confirmed-list">
+              {% for lr in result.reconciliation.lines %}
+              {% set line = lr.line %}
+              {% set med_name = line.name_as_written.value or line.active_ingredient.value or ("Línea " ~ line.line_no) %}
+              <li class="confirmed-item">
+                <div class="confirmed-header">
+                  <div class="confirmed-title">
+                    {{ pill_art(line_index_map.get(line.line_no, loop.index0), line_shapes.get(line.line_no), 40) }}
+                    <strong class="confirmed-name">{{ med_name }}</strong>
+                  </div>
+                  {% if lr.cum is not none %}
+                  <span class="stamp stamp--verified stamp--compact">VERIFICADO INVIMA</span>
+                  {% else %}
+                  <span class="stamp stamp--unverified stamp--compact">NO VERIFICADO</span>
+                  {% endif %}
+                </div>
+                <p class="confirmed-meta mono">
+                  {% if line.strength.value %}{{ line.strength.value }}{% endif %}
+                  {% if line.strength.value and (line.dose.value or line.frequency.value) %} · {% endif %}
+                  {% if line.dose.value %}{{ line.dose.value }}{% endif %}
+                  {% if line.dose.value and line.frequency.value %} · {% endif %}
+                  {% if line.frequency.value %}{{ line.frequency.value }}{% endif %}
+                  {% if line.duration.value %} · {{ line.duration.value }}{% endif %}
+                </p>
+                {% if line.instructions.value %}
+                <p class="confirmed-instructions">{{ line.instructions.value }}</p>
+                {% endif %}
+                {% set extra_flags = [] %}
+                {% for flag in lr.flags %}
+                  {% if flag != "NOT_VERIFIED" and flag != "NEEDS_REVIEW" %}
+                    {% set _ = extra_flags.append(flag) %}
+                  {% endif %}
+                {% endfor %}
+                {% if extra_flags %}
+                <ul class="flag-list">
+                  {% for flag in extra_flags %}
+                  <li class="flag flag--warn">
+                    <span class="flag-marker" aria-hidden="true">[!]</span>
+                    {{ flag_labels.get(flag, flag) }}
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p>No se encontraron líneas de medicamentos en las imágenes.</p>
+            {% endif %}
+
+            {% if result.reconciliation and result.reconciliation.extra_boxes %}
+            <div class="confirmed-extra-boxes">
+              <h3 class="confirmed-subhead">Cajas adicionales</h3>
+              <ul class="extra-boxes-list">
+                {% for box_res in result.reconciliation.extra_boxes %}
+                <li class="extra-box-item">
+                  <div class="extra-box-title">
+                    <strong>
+                      {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or ("Caja " ~ (box_res.box.image_index + 1)) }}
+                    </strong>
+                    {% if box_res.box.strength.value %}
+                    <span class="mono">{{ box_res.box.strength.value }}</span>
+                    {% endif %}
+                  </div>
+                  <ul class="flag-list">
+                    {% if box_res.cum is not none %}
+                    <li class="flag flag--ok">VERIFICADO INVIMA</li>
+                    {% endif %}
+                    {% for flag in box_res.flags %}
+                    <li class="flag flag--warn"><span class="flag-marker" aria-hidden="true">[!]</span> {{ flag_labels.get(flag, flag) }}</li>
+                    {% endfor %}
+                  </ul>
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+          </div>
+        </details>
       </section>
     </main>
 

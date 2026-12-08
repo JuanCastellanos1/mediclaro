@@ -5,6 +5,8 @@
   var cajasFeedback = document.getElementById("cajas-feedback");
   var form = document.getElementById("upload-form");
   var submitButton = document.getElementById("submit-button");
+  var exampleForm = document.getElementById("example-form");
+  var exampleButton = document.getElementById("example-button");
   var readingPanel = document.getElementById("reading-panel");
   var readingPreview = document.getElementById("reading-preview");
   var readingThumb = document.getElementById("reading-thumb");
@@ -53,9 +55,61 @@
     return steps;
   }
 
+  function revealReadingPanel() {
+    if (!readingPanel) {
+      return;
+    }
+    readingPanel.hidden = false;
+    if (typeof readingPanel.scrollIntoView === "function") {
+      var reduce =
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      readingPanel.scrollIntoView({
+        behavior: reduce ? "auto" : "smooth",
+        block: "start"
+      });
+    }
+  }
+
+  function startReadingLog(steps) {
+    if (!statusEl || !steps || steps.length === 0) {
+      return;
+    }
+    if (stepTimer !== null) {
+      window.clearInterval(stepTimer);
+      stepTimer = null;
+    }
+    statusEl.textContent = "";
+    var idx = 0;
+    appendReadingLine(steps[idx]);
+    idx += 1;
+
+    stepTimer = window.setInterval(function () {
+      if (idx >= steps.length) {
+        window.clearInterval(stepTimer);
+        stepTimer = null;
+        return;
+      }
+      appendReadingLine(steps[idx]);
+      idx += 1;
+    }, 1200);
+  }
+
+  function setTileSelected(inputEl, selected) {
+    if (!inputEl || typeof inputEl.closest !== "function") {
+      return;
+    }
+    var tile = inputEl.closest(".capture-button");
+    if (tile) {
+      tile.classList.toggle("is-selected", selected);
+    }
+  }
+
   if (formulaInput && formulaFeedback) {
     formulaInput.addEventListener("change", function () {
-      if (formulaInput.files && formulaInput.files.length > 0) {
+      var hasFile = !!(formulaInput.files && formulaInput.files.length > 0);
+      setTileSelected(formulaInput, hasFile);
+      if (hasFile) {
         formulaFeedback.textContent = "Seleccionada: " + formulaInput.files[0].name;
       } else {
         formulaFeedback.textContent = "";
@@ -66,7 +120,9 @@
   if (cajasInput && cajasFeedback) {
     cajasInput.addEventListener("change", function () {
       var files = cajasInput.files;
-      if (!files || files.length === 0) {
+      var hasFiles = !!(files && files.length > 0);
+      setTileSelected(cajasInput, hasFiles);
+      if (!hasFiles) {
         cajasFeedback.textContent = "";
         return;
       }
@@ -85,16 +141,12 @@
     form.addEventListener("submit", function () {
       submitButton.disabled = true;
       submitButton.setAttribute("aria-disabled", "true");
-
-      if (readingPanel) {
-        readingPanel.hidden = false;
-        // On a phone the panel opens below the fold: bring it into view so the
-        // user sees that the photo is being read.
-        if (typeof readingPanel.scrollIntoView === "function") {
-          var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          readingPanel.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-        }
+      if (exampleButton) {
+        exampleButton.disabled = true;
+        exampleButton.setAttribute("aria-disabled", "true");
       }
+
+      revealReadingPanel();
 
       clearPreviewUrl();
       var chosenFile = null;
@@ -118,26 +170,30 @@
         readingPreview.hidden = true;
       }
 
-      if (stepTimer !== null) {
-        window.clearInterval(stepTimer);
-        stepTimer = null;
+      startReadingLog(buildReadingSteps());
+    });
+  }
+
+  if (exampleForm && statusEl) {
+    exampleForm.addEventListener("submit", function () {
+      var btn = exampleButton || exampleForm.querySelector('button[type="submit"]');
+      if (btn) {
+        btn.disabled = true;
+        btn.setAttribute("aria-disabled", "true");
+      }
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.setAttribute("aria-disabled", "true");
       }
 
-      var readingSteps = buildReadingSteps();
-      statusEl.textContent = "";
-      var idx = 0;
-      appendReadingLine(readingSteps[idx]);
-      idx += 1;
+      clearPreviewUrl();
+      if (readingPreview) {
+        readingPreview.hidden = true;
+      }
+      revealReadingPanel();
 
-      stepTimer = window.setInterval(function () {
-        if (idx >= readingSteps.length) {
-          window.clearInterval(stepTimer);
-          stepTimer = null;
-          return;
-        }
-        appendReadingLine(readingSteps[idx]);
-        idx += 1;
-      }, 1200);
+      var exampleSteps = ["Leyendo la fórmula de ejemplo…"].concat(baseReadingSteps);
+      startReadingLog(exampleSteps);
     });
   }
 
@@ -151,6 +207,10 @@
       if (submitButton) {
         submitButton.disabled = false;
         submitButton.removeAttribute("aria-disabled");
+      }
+      if (exampleButton) {
+        exampleButton.disabled = false;
+        exampleButton.removeAttribute("aria-disabled");
       }
       if (readingPanel) {
         readingPanel.hidden = true;

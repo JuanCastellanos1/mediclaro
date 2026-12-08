@@ -6,8 +6,37 @@
     });
   }
 
-  if (document.querySelector(".pastillero")) {
-    var doseButtons = document.querySelectorAll(".pastillero .dose-toggle");
+  var pastillero = document.querySelector(".pastillero");
+  if (pastillero) {
+    var doseButtons = pastillero.querySelectorAll(".dose-toggle");
+    var takenCountEl = document.getElementById("taken-count");
+    var progressTrack = document.getElementById("taken-progress");
+    var progressFill = document.getElementById("taken-progress-fill");
+    var allDoneEl = document.getElementById("all-done");
+
+    function updateProgress() {
+      var total = doseButtons.length;
+      var taken = 0;
+      for (var k = 0; k < total; k++) {
+        if (doseButtons[k].getAttribute("aria-pressed") === "true") {
+          taken += 1;
+        }
+      }
+      if (takenCountEl) {
+        takenCountEl.textContent = String(taken);
+      }
+      if (progressTrack) {
+        progressTrack.setAttribute("aria-valuenow", String(taken));
+      }
+      if (progressFill) {
+        var pct = total > 0 ? Math.round((taken / total) * 100) : 0;
+        progressFill.style.width = pct + "%";
+      }
+      if (allDoneEl) {
+        allDoneEl.hidden = !(total > 0 && taken === total);
+      }
+    }
+
     for (var i = 0; i < doseButtons.length; i++) {
       doseButtons[i].addEventListener("click", function (event) {
         var btn = event.currentTarget;
@@ -29,8 +58,12 @@
           }
           slot.classList.toggle("is-filled", allTaken);
         }
+
+        updateProgress();
       });
     }
+
+    updateProgress();
   }
 
   var phoneForm = document.getElementById("download-phone-form");

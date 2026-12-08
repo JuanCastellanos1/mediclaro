@@ -31,64 +31,97 @@
         <h2 id="heading-alertas" class="visually-hidden">Alertas entre sus medicamentos</h2>
         {% if interactions_checked %}
         {% if alerts %}
-        <div class="alert-list">
-          {% for alert in alerts %}
-          {% set level_slug = alert.level | lower %}
-          {% set icon_text = "!!" if alert.level == "Major" else ("!" if alert.level == "Moderate" else "i") %}
-          <article class="alert-card alert-card--{{ level_slug }}">
-            <header class="alert-header alert-header--{{ level_slug }}">
-              <span class="alert-icon" aria-hidden="true">{{ icon_text }}</span>
-              <span class="alert-level">{{ alert.level_es }}</span>
-            </header>
-            <div class="alert-body">
-              <p class="alert-pair">
-                <span class="alert-med">
-                  {% if alert.a_glyph_index is not none %}
-                  {{ med_glyph(alert.a_glyph_index, 22) }}
-                  {% endif %}
-                  <strong>{{ alert.a_label }}</strong>
-                </span>
-                <span class="alert-plus" aria-hidden="true">+</span>
-                <span class="alert-med">
-                  {% if alert.b_glyph_index is not none %}
-                  {{ med_glyph(alert.b_glyph_index, 22) }}
-                  {% endif %}
-                  <strong>{{ alert.b_label }}</strong>
-                </span>
-              </p>
+        {% set groups = [
+          ("Major", "GRAVE", "major"),
+          ("Moderate", "MODERADA", "moderate"),
+          ("Minor", "LEVE", "minor")
+        ] %}
+        <div class="alert-groups">
+          {% for level_key, level_heading, level_slug in groups %}
+          {% set group_alerts = alerts | selectattr("level", "equalto", level_key) | list %}
+          {% if group_alerts %}
+          <section class="alert-group alert-group--{{ level_slug }}" aria-labelledby="heading-group-{{ level_slug }}">
+            <h2 class="alert-group-heading mono" id="heading-group-{{ level_slug }}">{{ level_heading }}</h2>
+            <div class="alert-list">
+              {% for alert in group_alerts %}
+              <article class="alert-card alert-card--{{ level_slug }}">
+                <header class="alert-header alert-header--{{ level_slug }}">
+                  <span class="alert-icon" aria-hidden="true">
+                    {% if level_key == "Major" %}
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                      <polygon points="12,3 22,20 2,20" fill="#F4F1EA" stroke="#C2261B" stroke-width="2.2" stroke-linejoin="round"/>
+                      <line x1="12" y1="9.5" x2="12" y2="14.5" stroke="#C2261B" stroke-width="2.2" stroke-linecap="square"/>
+                      <circle cx="12" cy="17.5" r="1.2" fill="#C2261B"/>
+                    </svg>
+                    {% elif level_key == "Moderate" %}
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                      <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
+                      <line x1="12" y1="7.5" x2="12" y2="13.2" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+                      <circle cx="12" cy="16.5" r="1.2" fill="currentColor"/>
+                    </svg>
+                    {% else %}
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                      <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"/>
+                      <circle cx="12" cy="8" r="1.2" fill="currentColor"/>
+                      <line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+                    </svg>
+                    {% endif %}
+                  </span>
+                  <span class="alert-level">{{ alert.level_es }}</span>
+                </header>
+                <div class="alert-body">
+                  <p class="alert-pair">
+                    <span class="alert-med">
+                      {% if alert.a_glyph_index is not none %}
+                      {{ med_glyph(alert.a_glyph_index, 24) }}
+                      {% endif %}
+                      <strong>{{ alert.a_label }}</strong>
+                    </span>
+                    <span class="alert-plus" aria-hidden="true">+</span>
+                    <span class="alert-med">
+                      {% if alert.b_glyph_index is not none %}
+                      {{ med_glyph(alert.b_glyph_index, 24) }}
+                      {% endif %}
+                      <strong>{{ alert.b_label }}</strong>
+                    </span>
+                  </p>
 
-              {% if alert.que_pasa %}
-              <div class="alert-fda">
-                <p class="alert-fda-label">Según la etiqueta oficial (FDA, EE. UU.):</p>
-                <p class="alert-fda-text">{{ alert.que_pasa }}</p>
-                {% if alert.que_hacer %}
-                <p class="alert-fda-action">{{ alert.que_hacer }}</p>
-                {% endif %}
-                {% if alert.dailymed_url %}
-                <p class="alert-fda-link">
-                  <a class="action-link" href="{{ alert.dailymed_url }}" target="_blank" rel="noopener noreferrer">Ver la etiqueta en DailyMed</a>
-                </p>
-                {% endif %}
-                {% if alert.quotes %}
-                <details class="alert-quotes">
-                  <summary>Ver texto original (inglés)</summary>
-                  {% for quote in alert.quotes %}
-                  <blockquote lang="en">{{ quote }}</blockquote>
-                  {% endfor %}
-                </details>
-                {% endif %}
-              </div>
-              {% endif %}
+                  {% if alert.que_pasa %}
+                  <div class="alert-fda">
+                    <p class="alert-fda-label">Según la etiqueta oficial (FDA, EE. UU.):</p>
+                    <p class="alert-fda-text">{{ alert.que_pasa }}</p>
+                    {% if alert.que_hacer %}
+                    <p class="alert-fda-action">{{ alert.que_hacer }}</p>
+                    {% endif %}
+                    {% if alert.dailymed_url %}
+                    <p class="alert-fda-link">
+                      <a class="action-link" href="{{ alert.dailymed_url }}" target="_blank" rel="noopener noreferrer">Ver la etiqueta en DailyMed</a>
+                    </p>
+                    {% endif %}
+                    {% if alert.quotes %}
+                    <details class="alert-quotes">
+                      <summary>Ver texto original (inglés)</summary>
+                      {% for quote in alert.quotes %}
+                      <blockquote lang="en">{{ quote }}</blockquote>
+                      {% endfor %}
+                    </details>
+                    {% endif %}
+                  </div>
+                  {% endif %}
 
-              {% if alert.text_es %}
-              <p class="alert-base">{{ alert.text_es }}</p>
-              {% endif %}
+                  {% if alert.text_es %}
+                  <p class="alert-base">{{ alert.text_es }}</p>
+                  {% endif %}
+                </div>
+                <footer class="alert-footer">
+                  <p class="alert-source">Fuente de la clasificación: DDInter 2.0 (CC BY-NC-SA 4.0)</p>
+                  <p class="alert-pharmacist">Pregúntele a su farmacéutico o médico antes de cambiar algo.</p>
+                </footer>
+              </article>
+              {% endfor %}
             </div>
-            <footer class="alert-footer">
-              <p class="alert-source">Fuente de la clasificación: DDInter 2.0 (CC BY-NC-SA 4.0)</p>
-              <p class="alert-pharmacist">Pregúntele a su farmacéutico o médico antes de cambiar algo.</p>
-            </footer>
-          </article>
+          </section>
+          {% endif %}
           {% endfor %}
         </div>
         {% else %}

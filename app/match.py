@@ -55,12 +55,20 @@ _INGREDIENT_DROP_TOKENS = frozenset(
         "sodica",
         "potasica",
         "magnesica",
+        # Pharmaceutical form words CUM writes inside principioactivo
+        # ("OMEPRAZOL 8.5% MICROGRANULOS EQUIVALENTES A OMEPRAZOL BASE").
+        "microgranulos",
+        "granulos",
+        "pellets",
+        "micropellets",
     }
 )
+_PARENTHETICAL_RE = re.compile(r"\([^)]*\)")
 
 
 def _single_ingredient_key(text: str) -> str:
-    norm = normalize(text)
+    # CUM adds notes in parentheses: "IBUPROFENO ( SE AJUSTA DE ACUERDO A POTENCIA)".
+    norm = normalize(_PARENTHETICAL_RE.sub(" ", text))
     if not norm:
         return ""
     tokens: list[str] = []

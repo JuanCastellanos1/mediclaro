@@ -19,7 +19,76 @@
     </header>
 
     <main class="inicio">
-      <h1 class="lead">Tome una foto de la fórmula y de las cajas</h1>
+      <section class="hero">
+        <h1 class="lead">Tome una foto de la fórmula y de las cajas</h1>
+        <figure class="hero-figure">
+          <svg
+            class="hero-illustration"
+            viewBox="0 0 320 170"
+            width="320"
+            height="170"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            role="img"
+            aria-label="Una fórmula médica y dos pastillas"
+          >
+            <!-- Fórmula sheet rotated -3deg -->
+            <g transform="rotate(-3 102 85)">
+              <rect x="24" y="16" width="156" height="138" rx="2" fill="#F4F1EA" stroke="#1B1B1A" stroke-width="1.5"/>
+              <line x1="36" y1="40" x2="168" y2="40" stroke="#1F3FBF" stroke-width="2"/>
+              <text x="36" y="34" fill="#1F3FBF" font-family="'IBM Plex Mono', monospace" font-size="11" font-weight="600" letter-spacing="1">FÓRMULA MÉDICA</text>
+              <!-- 3 handwritten-looking prescription lines -->
+              <path d="M38 62 C52 58, 64 65, 80 61 C94 58, 108 64, 128 60 C138 58, 146 62, 154 61" stroke="#1B1B1A" stroke-width="1.75" stroke-linecap="round"/>
+              <path d="M38 82 C54 85, 68 79, 86 83 C102 86, 118 80, 140 83" stroke="#1B1B1A" stroke-width="1.75" stroke-linecap="round"/>
+              <path d="M38 102 C50 99, 64 105, 78 101 C90 98, 102 103, 116 101" stroke="#1B1B1A" stroke-width="1.75" stroke-linecap="round"/>
+              <!-- Faint ruled lines -->
+              <line x1="36" y1="70" x2="166" y2="70" stroke="#CFC8B8" stroke-width="1"/>
+              <line x1="36" y1="90" x2="166" y2="90" stroke="#CFC8B8" stroke-width="1"/>
+              <line x1="36" y1="110" x2="166" y2="110" stroke="#CFC8B8" stroke-width="1"/>
+              <!-- Rubber stamp INVIMA in cobalt -->
+              <g transform="rotate(-6 135 130)">
+                <rect x="104" y="119" width="60" height="20" rx="1.5" fill="#F4F1EA" stroke="#1F3FBF" stroke-width="1.5"/>
+                <text x="134" y="133" text-anchor="middle" fill="#1F3FBF" font-family="'IBM Plex Mono', monospace" font-size="10" font-weight="600" letter-spacing="1.2">INVIMA</text>
+              </g>
+            </g>
+
+            <!-- Capsule pill (med-0 pigment) -->
+            <g transform="rotate(-14 248 58)">
+              <path d="M248 44H226A14 14 0 0 0 226 72H248V44Z" fill="#1F5C8B"/>
+              <path d="M248 44H270A14 14 0 0 1 270 72H248V44Z" fill="#F4F1EA"/>
+              <rect x="212" y="44" width="72" height="28" rx="14" stroke="#1F5C8B" stroke-width="2"/>
+              <line x1="248" y1="44" x2="248" y2="72" stroke="#1F5C8B" stroke-width="2"/>
+              <circle cx="230" cy="58" r="4.5" fill="#F4F1EA"/>
+            </g>
+
+            <!-- Round tablet (med-1 pigment) -->
+            <g transform="translate(222 96)">
+              <circle cx="28" cy="28" r="24" fill="#2F6F4E" fill-opacity="0.18" stroke="#2F6F4E" stroke-width="2"/>
+              <line x1="7" y1="28" x2="17" y2="28" stroke="#2F6F4E" stroke-width="1.5"/>
+              <line x1="39" y1="28" x2="49" y2="28" stroke="#2F6F4E" stroke-width="1.5"/>
+              <rect x="22" y="22" width="12" height="12" fill="#2F6F4E"/>
+            </g>
+          </svg>
+        </figure>
+      </section>
+
+      <section class="how-it-works" aria-labelledby="heading-how">
+        <h2 id="heading-how" class="how-heading">Cómo funciona</h2>
+        <ol class="how-steps">
+          <li class="how-step">
+            <span class="how-num mono" aria-hidden="true">1</span>
+            <span class="how-text">Foto de la fórmula y las cajas</span>
+          </li>
+          <li class="how-step">
+            <span class="how-num mono" aria-hidden="true">2</span>
+            <span class="how-text">Usted revisa lo que leímos</span>
+          </li>
+          <li class="how-step">
+            <span class="how-num mono" aria-hidden="true">3</span>
+            <span class="how-text">Su horario y las alertas</span>
+          </li>
+        </ol>
+      </section>
 
       {% if error_message %}
       <div class="error-box" role="alert">
@@ -37,8 +106,23 @@
         <div class="capture-actions">
           <div class="capture-field">
             <label class="capture-button capture-button--formula">
-              <span class="capture-kicker mono" aria-hidden="true">FÓRMULA · RECETA</span>
-              <span class="capture-title">Foto de la fórmula</span>
+              <span class="capture-icon" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <rect x="6" y="4" width="20" height="24" rx="1.5" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="10" y1="10" x2="22" y2="10" stroke="currentColor" stroke-width="1.75"/>
+                  <line x1="10" y1="15" x2="22" y2="15" stroke="currentColor" stroke-width="1.5"/>
+                  <line x1="10" y1="20" x2="17" y2="20" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+              </span>
+              <span class="capture-copy">
+                <span class="capture-kicker mono" aria-hidden="true">FÓRMULA · RECETA</span>
+                <span class="capture-title">Foto de la fórmula</span>
+              </span>
+              <span class="capture-check" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <path d="M4 10.5L8 14.5L16 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>
+                </svg>
+              </span>
               <input
                 class="visually-hidden"
                 id="input-formula"
@@ -53,8 +137,22 @@
 
           <div class="capture-field">
             <label class="capture-button capture-button--cajas">
-              <span class="capture-kicker mono" aria-hidden="true">CAJAS · EMPAQUES</span>
-              <span class="capture-title">Fotos de las cajas</span>
+              <span class="capture-icon" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <polygon points="16,4 27,10 16,16 5,10" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+                  <polyline points="5,10 5,22 16,28 27,22 27,10" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+                  <line x1="16" y1="16" x2="16" y2="28" stroke="currentColor" stroke-width="1.75"/>
+                </svg>
+              </span>
+              <span class="capture-copy">
+                <span class="capture-kicker mono" aria-hidden="true">CAJAS · EMPAQUES</span>
+                <span class="capture-title">Fotos de las cajas</span>
+              </span>
+              <span class="capture-check" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+                  <path d="M4 10.5L8 14.5L16 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>
+                </svg>
+              </span>
               <input
                 class="visually-hidden"
                 id="input-cajas"
@@ -69,21 +167,27 @@
           </div>
         </div>
 
-        <button class="submit-button" id="submit-button" type="submit">
-          Leer fórmula
-        </button>
-
-        <section class="reading-panel" id="reading-panel" hidden aria-label="Leyendo su fórmula">
-          <div class="reading-preview" id="reading-preview" hidden>
-            <img class="reading-thumb" id="reading-thumb" alt="Vista previa de la foto enviada">
-            <div class="scanning-rule" aria-hidden="true"></div>
-          </div>
-          <div class="reading-log mono" id="form-status" aria-live="polite"></div>
-        </section>
+        <div class="sticky-bar">
+          <button class="submit-button" id="submit-button" type="submit">
+            Leer fórmula
+          </button>
+        </div>
       </form>
 
+      <section class="reading-panel" id="reading-panel" hidden aria-label="Leyendo su fórmula">
+        <div class="reading-preview" id="reading-preview" hidden>
+          <img class="reading-thumb" id="reading-thumb" alt="Vista previa de la foto enviada">
+          <div class="scanning-rule" aria-hidden="true"></div>
+        </div>
+        <div class="reading-log mono" id="form-status" aria-live="polite"></div>
+      </section>
+
+      <div class="or-divider" aria-hidden="true">
+        <span>o</span>
+      </div>
+
       <form class="example-form" id="example-form" method="post" action="/ejemplo">
-        <button class="example-button" type="submit">Probar con un ejemplo</button>
+        <button class="example-button" id="example-button" type="submit">Probar con un ejemplo <span aria-hidden="true">→</span></button>
         <p class="example-note">Usa una fórmula ficticia con warfarina e ibuprofeno y dos cajas.</p>
       </form>
 

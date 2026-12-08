@@ -607,3 +607,15 @@ def test_brand_name_line_resolves_to_active_ingredient(tmp_path: Path) -> None:
         assert rec.lines[0].ingredient_norm == "atorvastatina"
     finally:
         conn.close()
+
+
+@pytest.mark.parametrize(
+    ("cum_text", "expected"),
+    [
+        ("IBUPROFENO ( SE AJUSTA DE ACUERDO A POTENCIA)", "ibuprofeno"),
+        ("OMEPRAZOL 8.5% MICROGRANULOS EQUIVALENTES A OMEPRAZOL BASE", "omeprazol"),
+        ("LOSARTAN POTASICO", "losartan"),
+    ],
+)
+def test_ingredient_key_drops_cum_notes_and_form_words(cum_text, expected):
+    assert ingredient_key(cum_text) == expected

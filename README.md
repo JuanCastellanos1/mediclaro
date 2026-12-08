@@ -1,6 +1,5 @@
 ---
 title: MediClaro
-emoji: 💊
 colorFrom: blue
 colorTo: red
 sdk: docker

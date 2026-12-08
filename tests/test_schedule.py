@@ -320,3 +320,19 @@ def test_to_ics_skips_prn_and_needs_review_lines() -> None:
     assert "LOSARTÁN — 1 tableta" in ics_text
     assert "METFORMINA" not in ics_text
     assert "IBUPROFENO" not in ics_text
+
+
+@pytest.mark.parametrize(
+    "instructions,expected,tags",
+    [("en la noche", ["20:00"], []), ("en ayunas", ["06:00"], ["ayunas"]), ("con las comidas", ["08:00"], [])],
+)
+def test_once_daily_takes_qualifier_from_instructions(instructions, expected, tags) -> None:
+    parsed = parse_frequency("1 vez al día", instructions=instructions)
+    assert _fmt(parsed.times) == expected
+    assert parsed.tags == tags
+
+
+def test_build_schedule_uses_night_from_instructions() -> None:
+    line = _make_line(name="Lipitor", frequency="1 vez al día", instructions="en la noche")
+    schedule = build_schedule([line])
+    assert [d.time.strftime("%H:%M") for d in schedule.doses] == ["20:00"]

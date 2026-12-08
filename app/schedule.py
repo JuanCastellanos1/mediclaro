@@ -181,7 +181,9 @@ def _dash_pattern_offsets(parts: list[int]) -> tuple[int, ...] | None:
 
 
 def parse_frequency(
-    text: str | None, wake: time = DEFAULT_WAKE
+    text: str | None,
+    wake: time = DEFAULT_WAKE,
+    instructions: str | None = None,
 ) -> ParsedFrequency:
     """Parse a Spanish prescription frequency string into scheduled times or review flags."""
     if not text or not text.strip():
@@ -275,10 +277,17 @@ def parse_frequency(
         offsets = next(iter(matched_outcomes))
         # A once-daily dose (offset +2h) takes its time from a qualifier:
         # fasting means on waking; "en/por la noche" means the night slot.
+        # The qualifier is also looked for in the instructions: the reader often
+        # puts "en la noche" there instead of in the frequency (eval, 2026-12-08).
         if offsets == (2,):
-            if has_ayunas:
+            norm_ins = _normalize_text(instructions) if instructions else ""
+            if has_ayunas or _AYUNAS_SEARCH_RE.search(norm_ins):
                 offsets = (0,)
-            elif _NIGHT_QUALIFIER_RE.search(norm):
+                if "ayunas" not in tags:
+                    tags.append("ayunas")
+            elif _NIGHT_QUALIFIER_RE.search(norm) or _NIGHT_QUALIFIER_RE.search(
+                norm_ins
+            ):
                 offsets = (14,)
         if offsets is not None:
             return ParsedFrequency(
@@ -355,7 +364,11 @@ def build_schedule(
         ).strip()
         dose_text = (repaired_line.dose.value or "").strip()
 
-        parsed = parse_frequency(repaired_line.frequency.value, wake=wake)
+        parsed = parse_frequency(
+            repaired_line.frequency.value,
+            wake=wake,
+            instructions=repaired_line.instructions.value,
+        )
         instructions_text = repaired_line.instructions.value
 
         if not parsed.prn and _has_prn_phrase(instructions_text):

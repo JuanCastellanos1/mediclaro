@@ -1,21 +1,142 @@
 # MediClaro
 
-MediClaro is a Spanish-first mobile web app that helps patients and caregivers turn photos of Colombian medical prescriptions (fórmulas médicas) and medicine boxes into a verified medication schedule, calendar export, and drug-interaction alerts backed by INVIMA CUM and DDInter. / MediClaro es una aplicación web móvil en español que ayuda a pacientes y cuidadores a convertir fotos de fórmulas médicas colombianas y cajas de medicamentos en un horario verificado, exportación al calendario y alertas de interacciones basadas en INVIMA CUM y DDInter.
+**Una foto de la fórmula y de las cajas → un horario que se puede descargar, revisado por usted.**
 
-## Setup
+MediClaro is a Spanish-first mobile web app for Colombian patients and caregivers. You photograph a
+prescription (*fórmula médica*) and the medicine boxes you were given. MediClaro reads them, checks each
+medicine against Colombia's official drug registry (INVIMA CUM), asks you to confirm anything it is not
+sure of, and gives you:
+
+- a daily pill organizer (mañana / mediodía / tarde / noche),
+- a **downloadable schedule image** (phone 1080×1920 for the lock screen, A4 at 300 dpi for the fridge),
+- a calendar file (`.ics`),
+- interaction alerts between your medicines, with the official FDA label text behind each one.
+
+> Información, no consejo médico. MediClaro never tells anyone to stop or change a medicine.
+
+## The problem
+
+In Colombia a patient often leaves the EPS pharmacy with a handwritten or printed fórmula plus boxes
+whose brand names do not match it ("Losartán 50 mg" on paper, "LIFEBACK 25 mg" in the bag). Older
+patients and caregivers have to work out by themselves which box is which, how many times a day, and at
+what time. Mistakes here are silent: the wrong strength, a dose that disappears from the routine, or two
+medicines that should not be taken together without asking.
+
+## How it works (4 steps)
+
+1. **Fotos** – the fórmula plus any boxes (up to 6 photos).
+2. **Revisar** – every field the AI was unsure of, or that disagrees with the box, is shown for the
+   user to correct or confirm. Nothing safety-relevant is scheduled until it is confirmed.
+3. **Horario** – the organizer, the downloadable image and the calendar file.
+4. **Alertas** – interaction alerts (GRAVE / MODERADA / LEVE) with the FDA label quotes.
+
+## What the AI does, and what it does not
+
+Gemini does **one job: read the photos**. Everything after that is deterministic code that can be tested.
+
+| Step | Who | Why |
+| --- | --- | --- |
+| Read fórmula + boxes into JSON with a confidence per field | Gemini (vision, structured output) | Handwriting and real packaging need a vision model |
+| Match each medicine to INVIMA CUM | Code (rapidfuzz on the official registry) | Must be auditable |
+| Reconcile prescription vs. boxes (strength mismatch, missing box) | Code | A model must not decide that 25 mg = 50 mg |
+| Parse "cada 12 horas", "1-0-1", "en ayunas", "en la noche" into times | Code | Same input → same schedule |
+| Interaction severity | Code, from DDInter 2.0 | No model invents an interaction |
+| Plain-Spanish rewrite of the FDA label quote | Gemini (optional, one call) | Post-checked: may only name the medicines given, may not say "es seguro", may not say stop/change; any failure → the plain base alert is shown |
+| Schedule image | Code (Pillow) | The image must show exactly what was confirmed |
+
+**Sample input → output** (fictional prescription, abridged):
+
+```json
+// Gemini output for one line (fórmula) and one box
+{"line_no": 1, "name_as_written": {"value": "Losartán", "confidence": "high"},
+ "strength": {"value": "50 mg", "confidence": "high"},
+ "frequency": {"value": "cada 12 horas", "confidence": "high"}}
+{"brand_name": {"value": "LIFEBACK LOSARTAN 25", "confidence": "high"},
+ "strength": {"value": "25 mg", "confidence": "high"},
+ "registro_sanitario": {"value": null, "unreadable": true}}
+```
+
+What the user then sees: *Losartán · 08:00 y 20:00 · [!] La concentración no coincide con la caja* –
+the strength is held for confirmation instead of being scheduled silently.
+
+## Evaluation
+
+Full report: [`EVAL.md`](EVAL.md). Held-out `test` split (20 images: 7 good, 4 normal, 9 blurred),
+`gemini-3.5-flash-lite`, free tier:
+
+| Name | Strength | Frequency | Schedule correct (what the user sees) | Dangerous schedule errors | Mean latency |
+| --- | --- | --- | --- | --- | --- |
+| 98% (51/52) | 98% (51/52) | 93% (27/29) | 100% (29/29) | 0 | 7.8 s |
+
+"Training" here means prompt tuning on the `dev` split only (Gemini is not fine-tuned); the `test` split
+is held out. Field accuracy measures what the model read; schedule accuracy measures what the organizer
+would show after the app's checks.
+
+**Synthetic Colombian boxes** (8 boxes rendered from real INVIMA CUM rows + blurred copies, labelled
+synthetic, reported separately): see [`EVAL_synth_boxes.md`](EVAL_synth_boxes.md) for the read accuracy
+and the INVIMA match rate. <!-- TODO: paste the headline numbers once the run is final -->
+
+### Two failure cases (from `EVAL.md`)
+
+1. **"1 vez al día en la noche" read as "1 vez al día"** (`rx_print_01.jpg`, high confidence). The model
+   moved "en la noche" into the instructions field. At field level this is an unsafe silent error. The
+   scheduler now also reads night / ayunas qualifiers from the instructions, so the organizer shows
+   20:00 (correct). Caveat: this fix was found on a `test` image, so that image no longer counts as
+   fully held out.
+2. **The same line on the blurred copy** (`rx_print_01_blur.jpg`): same error, same outcome. Flag recall on
+   the test set is 71% (5/7): two wrong fields were returned with high confidence and not flagged,
+   which is why the Revisar step always shows the full confirmed fórmula, not only the flagged fields.
+
+## Stack
+
+FastAPI + Jinja2 (server-rendered, works without JavaScript) · SQLite · `google-genai` · Pillow ·
+rapidfuzz · `ics` · httpx · pytest (206 tests). Model chain: `gemini-3.8-flash` →
+`gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`, with a per-model quota tracker for
+the free tier (requests per minute and per day).
+
+## Data and licenses
+
+| Data | Use | License |
+| --- | --- | --- |
+| INVIMA *Código Único de Medicamentos* (CUM), datos.gov.co | Registry match, synthetic boxes | CC BY-SA 4.0 (dataset metadata, `i7cb-raxc`) |
+| DDInter 2.0 | Interaction severity | CC BY-NC-SA 4.0 (non-commercial) |
+| openFDA drug labels | Interaction quotes, DailyMed links | US government open data (open.fda.gov terms) |
+| Box photos for the eval | Wikimedia Commons | Per file in `eval/SOURCES.csv` (CC BY-SA, CC BY, CC0, public domain) |
+| Prescriptions for the eval | Synthetic, fictional patients | Made for this project |
+
+## Run it
 
 ```powershell
 py -3.12 -m venv .venv
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python -m scripts.load_data
+.venv\Scripts\uvicorn app.main:app --reload
 ```
 
-## Credentials
+Put a free Gemini API key (https://aistudio.google.com/apikey) in `.env` as `GEMINI_API_KEY=...`
+(gitignored). Tests: `.venv\Scripts\python -m pytest -q`.
 
-Provide a free Gemini API key (https://aistudio.google.com/apikey) as `GEMINI_API_KEY=...` in a `.env` file (gitignored).
+## Privacy
 
-**Privacy:** MediClaro never stores your photos. It uses the Gemini API free tier, where Google may use submitted content to improve its products, so test only with synthetic prescriptions and your own medicine boxes, never real patient data.
+MediClaro does not store photos. It uses the Gemini API **free tier**, where Google may use submitted
+content to improve its products – so try it with fictional prescriptions and your own boxes, never real
+patient data. All evaluation images are public or synthetic.
 
-## Disclaimer
+## Limitations
 
-Información, no consejo médico.
+- Not a medical device. Alerts are information to take to a pharmacist, not advice.
+- Interactions are only found for medicines with a Spanish→DDInter alias (87 today); others are listed
+  as "sin clasificar", never as safe.
+- Few openly licensed photos of Colombian packaging exist; the box eval uses foreign Commons photos plus
+  synthetic boxes, so real-world CUM match rates are still unmeasured.
+- The free tier allows ~20 requests/day on the larger Flash models; the app falls back to Flash Lite.
+- The plain-Spanish rewrite of FDA text has passed its tests but has not yet been seen working against
+  the live API (quota); the app shows the base alert when it fails.
+
+## How this was built (AI-assistance disclosure)
+
+Code was written mostly by Google Gemini (via a builder agent that returns whole files, which are then
+validated and applied inside the project folder). Claude planned the work, wrote the specs, reviewed
+every diff, fixed review findings and ran the evaluation. A Sonnet worker agent did some routine tasks
+(eval generators, synthetic boxes). Design references: AHRQ Pill Card / My Medicines List and the
+GOV.UK step-by-step pattern (see `docs/DESIGN.md`).

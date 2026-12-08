@@ -65,6 +65,21 @@ _LETTER_DIGIT_RE = re.compile(r"(?<=[^\W\d_])(?=\d)")
 _STRENGTH_SPLIT_RE = re.compile(r"[/+]")
 
 
+_INT_RE = re.compile(r"\d+")
+_REGISTRO_PREFIX_RE = re.compile(
+    r"^(?:(?:reg(?:istro)?|san(?:itario)?|r|s|invima|no|n)\s+)+"
+)
+
+
+def _first_int(s: str) -> int | None:
+    m = _INT_RE.search(s)
+    return int(m.group()) if m else None
+
+
+def _registro_core(s: str) -> str:
+    return _REGISTRO_PREFIX_RE.sub("", norm_text(s)).replace(" ", "")
+
+
 def norm_text(s: str | None) -> str:
     """Normalize text for eval scoring without removing salt words or 'mg'."""
     if not s:
@@ -166,6 +181,16 @@ def field_ok(field: str, pred: str | None, truth: str | None) -> bool:
         return strength_ok(pred, truth)
     if field == "frequency":
         return freq_ok(pred, truth)
+
+    if field == "units_per_box":
+        # "Caja x 15" and "15 tabletas" state the same count.
+        cp, ct = _first_int(pred), _first_int(truth)
+        if cp is not None and ct is not None:
+            return cp == ct
+    if field == "registro_sanitario":
+        # The "INVIMA" / "Reg. San." prefix is a label, not part of the number;
+        # every remaining character must still match exactly.
+        return bool(_registro_core(pred)) and _registro_core(pred) == _registro_core(truth)
 
     np = norm_text(pred)
     nt = norm_text(truth)

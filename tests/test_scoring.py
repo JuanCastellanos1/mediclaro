@@ -455,3 +455,14 @@ def test_schedule_summary_rate() -> None:
     assert summary["sched_ok"] == 1
     assert summary["sched_ok_rate"] == 0.5
     assert summary["sched_dangerous"] == 1
+
+
+def test_units_and_registro_ignore_labels_but_not_digits():
+    from eval.scoring import field_ok
+
+    assert field_ok("units_per_box", "Caja x 15", "15 tabletas")
+    assert not field_ok("units_per_box", "Caja x 30", "15 tabletas")
+    assert field_ok("registro_sanitario", "2009M-012779-R1", "INVIMA 2009M-012779-R1")
+    assert field_ok("registro_sanitario", "Reg. San. INVIMA 2023M-0000961-R3", "INVIMA 2023M-0000961-R3")
+    assert not field_ok("registro_sanitario", "2008M-012779-R1", "INVIMA 2009M-012779-R1")
+    assert not field_ok("registro_sanitario", "INVIMA", "INVIMA 2009M-012779-R1")

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -185,6 +186,17 @@ def _check_response_valid(response: Any, model_used: str) -> str:
     return raw_text
 
 
+# A punctuation mark between two letters ("losart!n", "d?a") means a character was
+# not read correctly (seen once in a web run on 2026-12-08). Never trust such a value.
+_GARBLED_RE = re.compile(r"[^\W\d_][!?¡¿|�][^\W\d_]")
+
+
+def _flag_garbled(field_obj: FieldValue, where: str) -> None:
+    if field_obj.value and _GARBLED_RE.search(field_obj.value):
+        logger.warning("Garbled characters in %s; marking low confidence", where)
+        field_obj.confidence = "low"
+
+
 def _sanitize_result(result: ExtractionResult, num_images: int) -> ExtractionResult:
     for line in result.prescription_lines:
         for field_name in type(line).model_fields:
@@ -197,6 +209,7 @@ def _sanitize_result(result: ExtractionResult, num_images: int) -> ExtractionRes
                         field_name,
                     )
                     field_obj.value = None
+                _flag_garbled(field_obj, f"line {line.line_no} {field_name}")
 
     for box in result.boxes:
         for field_name in type(box).model_fields:
@@ -209,6 +222,7 @@ def _sanitize_result(result: ExtractionResult, num_images: int) -> ExtractionRes
                         field_name,
                     )
                     field_obj.value = None
+                _flag_garbled(field_obj, f"box {box.image_index} {field_name}")
 
     if result.prescription_image_index is not None and not (
         0 <= result.prescription_image_index < num_images

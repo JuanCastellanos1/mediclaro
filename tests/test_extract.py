@@ -440,3 +440,36 @@ def test_all_models_unavailable_raises_quota_exhausted(
         == "Se alcanzó el límite diario gratuito de lecturas. Intente de nuevo mañana."
     )
     assert client.called_models == []
+
+
+def test_garbled_accent_marks_field_low_confidence():
+    from app.extract import _sanitize_result
+    from app.schemas import ExtractionResult
+
+    def fv(v):
+        return {"value": v, "confidence": "high", "unreadable": False}
+
+    data = {
+        "prescription_image_index": 0,
+        "prescription_lines": [
+            {
+                "line_no": 1,
+                "name_as_written": fv("losart!n"),
+                "active_ingredient": fv(None),
+                "strength": fv("50 mg"),
+                "form": fv("tableta"),
+                "dose": fv("1 tableta"),
+                "frequency": fv("una vez al día"),
+                "duration": fv("30 d!as"),
+                "instructions": fv("Cant: #60!"),
+            }
+        ],
+        "boxes": [],
+        "unusable_images": [],
+    }
+    result = _sanitize_result(ExtractionResult.model_validate(data), 1)
+    line = result.prescription_lines[0]
+    assert line.name_as_written.confidence == "low"
+    assert line.duration.confidence == "low"
+    assert line.frequency.confidence == "high"  # real accent is fine
+    assert line.instructions.confidence == "high"  # "!" not between letters

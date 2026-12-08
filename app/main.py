@@ -368,6 +368,7 @@ def _build_revisar_context(
         "elapsed_s": elapsed_s,
         "pending_count": pending_count,
         "alert_message": alert_message,
+        "line_shapes": _line_shapes(reconciliation),
     }
 
 
@@ -403,6 +404,24 @@ def _build_alert_banner(
             "Véalas en el paso 4."
         )
     return text, has_major
+
+
+def _pill_shape(form: str | None) -> str:
+    """The drawing used for a medicine's pill: capsule, tablet, or a generic item."""
+    text = (form or "").lower()
+    if "cáps" in text or "caps" in text:
+        return "capsule"
+    if any(word in text for word in ("tab", "comprim", "gragea", "píldora", "pildora")):
+        return "tablet"
+    return "other"
+
+
+def _line_shapes(reconciliation: Reconciliation | None) -> dict[int, str]:
+    if reconciliation is None:
+        return {}
+    return {
+        lr.line.line_no: _pill_shape(lr.line.form.value) for lr in reconciliation.lines
+    }
 
 
 def _build_horario_context(
@@ -492,11 +511,14 @@ def _build_horario_context(
             )
 
     alert_banner_text, alert_banner_major = _build_alert_banner(ddinter_report)
+    scheduled_count = sum(len(slot["doses"]) for slot in slots)
 
     return {
         "result": result,
         "flag_labels": FLAG_LABELS,
         "slots": slots,
+        "scheduled_count": scheduled_count,
+        "line_shapes": _line_shapes(result.reconciliation),
         "has_scheduled_doses": has_scheduled_doses,
         "empty_schedule_reasons": empty_schedule_reasons,
         "prn_items": prn_items,

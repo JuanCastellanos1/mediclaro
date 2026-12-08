@@ -1,3 +1,15 @@
+---
+title: MediClaro
+emoji: 💊
+colorFrom: blue
+colorTo: red
+sdk: docker
+app_port: 7860
+pinned: false
+license: mit
+short_description: Fórmula médica + cajas → horario verificado (español)
+---
+
 # MediClaro
 
 **Una foto de la fórmula y de las cajas → un horario que se puede descargar, revisado por usted.**
@@ -107,8 +119,16 @@ planned 3.8 Flash comparison on the 9 blurred test images was dropped because 3.
 | openFDA drug labels | Interaction quotes, DailyMed links | US government open data (open.fda.gov terms) |
 | Box photos for the eval | Wikimedia Commons | Per file in `eval/SOURCES.csv` (CC BY-SA, CC BY, CC0, public domain) |
 | Prescriptions for the eval | Synthetic, fictional patients | Made for this project |
+| Fonts | Bricolage Grotesque, IBM Plex Mono (web, via Google Fonts); IBM Plex Mono and DejaVu Sans (schedule image) | SIL Open Font License 1.1 / DejaVu license |
+
+**Code license:** MIT ([`LICENSE`](LICENSE)); it covers the code only. Data keep their own licenses.
+DDInter 2.0 is licensed for **non-commercial** use, so any commercial use of the interaction feature needs
+a different source. The Wikimedia Commons authors and licenses for each evaluation photo are listed in
+[`eval/SOURCES.csv`](eval/SOURCES.csv); the photos themselves are not in this repository.
 
 ## Run it
+
+Hosted demo: see [`DEPLOY.md`](DEPLOY.md) (Hugging Face Spaces, Docker). Locally:
 
 ```powershell
 py -3.12 -m venv .venv

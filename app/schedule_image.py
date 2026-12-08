@@ -160,13 +160,12 @@ def _candidate_font_paths(role: Literal["display", "mono"]) -> list[str]:
             ]
         )
     else:
-        paths.extend(
-            [
-                "C:/Windows/Fonts/consola.ttf",
-                "C:/Windows/Fonts/consolab.ttf",
-                "DejaVuSansMono.ttf",
-            ]
-        )
+        paths.append("C:/Windows/Fonts/consola.ttf")
+        # Linux hosts (the Docker image installs Debian's fonts-ibm-plex, OFL).
+        system_fonts = Path("/usr/share/fonts")
+        if system_fonts.is_dir():
+            paths.extend(str(m) for m in sorted(system_fonts.rglob("IBMPlexMono-Regular.*")))
+        paths.extend(["C:/Windows/Fonts/consolab.ttf", "DejaVuSansMono.ttf"])
 
     pil_dir = Path(ImageFont.__file__).resolve().parent
     dejavu = "DejaVuSans.ttf" if role == "display" else "DejaVuSansMono.ttf"

@@ -1,0 +1,16 @@
+.env
+.env.*
+.venv/
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/*.db
+data/quota.json
+data/.quota.json.*
+data/raw/
+data/ddinter/
+eval/images/
+eval/cache/
+eval/raw_downloads/
+*.log

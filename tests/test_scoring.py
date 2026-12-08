@@ -351,3 +351,107 @@ def test_extract_fallback_models_empty_only_tries_given_model(
 
     assert exc_info.value.reason == "api_error_503"
     assert called == ["gemini-3.5-flash-lite"] * 2  # one retry on 503, then give up
+
+
+# ---- schedule-level metric ----
+
+
+def _sched_line(
+    name: str = "Losartán",
+    frequency: str | None = "1 vez al día",
+    instructions: str | None = None,
+    freq_conf: str = "high",
+    freq_unreadable: bool = False,
+    line_no: int = 1,
+) -> PrescriptionLine:
+    return PrescriptionLine(
+        line_no=line_no,
+        name_as_written=_fv(name),
+        active_ingredient=_fv(None),
+        strength=_fv("50 mg"),
+        form=_fv(None),
+        dose=_fv("1 tableta"),
+        frequency=_fv(None if freq_unreadable else frequency, freq_conf, freq_unreadable),
+        duration=_fv(None),
+        instructions=_fv(instructions),
+    )
+
+
+def _sched_truth(frequency: str, name: str = "Losartán") -> dict[str, Any]:
+    return {
+        "image": "x.jpg",
+        "kind": "rx_printed",
+        "tier": "good",
+        "prescription_lines": [
+            {
+                "line_no": 1,
+                "name_as_written": name,
+                "strength": "50 mg",
+                "dose": "1 tableta",
+                "frequency": frequency,
+            }
+        ],
+        "boxes": [],
+    }
+
+
+def _sched_pred(*lines: PrescriptionLine) -> ExtractionResult:
+    return ExtractionResult(
+        prescription_image_index=0,
+        prescription_lines=list(lines),
+        boxes=[],
+        unusable_images=[],
+    )
+
+
+def test_schedule_qualifier_in_instructions_ok_vs_legacy_dangerous() -> None:
+    truth = _sched_truth("1 vez al día en la noche")
+    pred = _sched_pred(_sched_line(frequency="1 vez al día", instructions="en la noche"))
+
+    row = score_image(truth, pred)
+    assert row["counts"]["sched_ok"] == 1
+    assert row["counts"]["sched_dangerous"] == 0
+    assert row["schedule_details"][0]["outcome"] == "schedule_ok"
+
+    legacy = score_image(truth, pred, schedule_use_instructions=False)
+    assert legacy["counts"]["sched_ok"] == 0
+    assert legacy["counts"]["sched_dangerous"] == 1
+    assert legacy["schedule_details"][0]["outcome"] == "schedule_dangerous"
+
+
+def test_schedule_unreadable_frequency_is_flagged() -> None:
+    truth = _sched_truth("cada 8 horas")
+    pred = _sched_pred(_sched_line(freq_unreadable=True, freq_conf="low"))
+    row = score_image(truth, pred)
+    assert row["counts"]["sched_flagged"] == 1
+    assert row["counts"]["sched_dangerous"] == 0
+    assert row["schedule_details"][0]["outcome"] == "schedule_flagged"
+
+
+def test_schedule_missing_line_is_dangerous() -> None:
+    truth = _sched_truth("cada 8 horas")
+    row = score_image(truth, _sched_pred())
+    assert row["counts"]["sched_lines"] == 1
+    assert row["counts"]["sched_dangerous"] == 1
+    assert row["schedule_details"][0]["missing"] is True
+
+
+def test_schedule_prn_predicted_as_scheduled_is_dangerous() -> None:
+    truth = _sched_truth("cada 8 horas si hay dolor")
+    pred = _sched_pred(_sched_line(frequency="cada 8 horas"))
+    row = score_image(truth, pred)
+    assert row["counts"]["sched_dangerous"] == 1
+    d = row["schedule_details"][0]
+    assert d["truth_prn"] is True
+    assert d["pred_prn"] is False
+
+
+def test_schedule_summary_rate() -> None:
+    truth = _sched_truth("1 vez al día")
+    ok_row = score_image(truth, _sched_pred(_sched_line()))
+    bad_row = score_image(truth, _sched_pred())
+    summary = aggregate([ok_row, bad_row])["overall"]
+    assert summary["sched_lines"] == 2
+    assert summary["sched_ok"] == 1
+    assert summary["sched_ok_rate"] == 0.5
+    assert summary["sched_dangerous"] == 1

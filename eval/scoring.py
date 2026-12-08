@@ -8,8 +8,15 @@ from typing import Any
 
 from rapidfuzz import fuzz
 
-from app.match import ingredient_key, parse_strength, same_strength
-from app.schedule import parse_frequency
+from app.match import (
+    LineResult,
+    Reconciliation,
+    ingredient_key,
+    parse_strength,
+    same_strength,
+)
+from app.review import review_items
+from app.schedule import build_schedule, parse_frequency
 from app.schemas import BoxReading, ExtractionResult, FieldValue, PrescriptionLine
 
 RX_FIELDS: tuple[str, ...] = (
@@ -351,12 +358,172 @@ def _score_field(
     }
 
 
+def _truth_fv(value: Any) -> FieldValue:
+    if value is None or not str(value).strip():
+        return FieldValue(value=None, confidence="high", unreadable=False)
+    return FieldValue(value=str(value), confidence="high", unreadable=False)
+
+
+def _truth_to_line(t_line: dict[str, Any], fallback_no: int) -> PrescriptionLine:
+    return PrescriptionLine(
+        line_no=int(t_line.get("line_no", fallback_no)),
+        name_as_written=_truth_fv(t_line.get("name_as_written")),
+        active_ingredient=_truth_fv(t_line.get("active_ingredient")),
+        strength=_truth_fv(t_line.get("strength")),
+        form=_truth_fv(t_line.get("form")),
+        dose=_truth_fv(t_line.get("dose")),
+        frequency=_truth_fv(t_line.get("frequency")),
+        duration=_truth_fv(t_line.get("duration")),
+        instructions=_truth_fv(t_line.get("instructions")),
+    )
+
+
+def _schedule_view(line: PrescriptionLine) -> tuple[list[str], bool, bool]:
+    """Return (sorted dose times 'HH:MM', is_prn, needs_review_and_not_prn)."""
+    sched = build_schedule([line])
+    times = sorted({d.time.strftime("%H:%M") for d in sched.doses})
+    is_prn = bool(sched.prn)
+    needs_review = bool(sched.needs_review_lines) and not is_prn
+    return times, is_prn, needs_review
+
+
+def _line_flagged(
+    line: PrescriptionLine, pred: ExtractionResult, schedule_needs_review: bool
+) -> bool:
+    """True if the app would make the user review this line before scheduling."""
+    if schedule_needs_review:
+        return True
+    single = pred.model_copy(update={"prescription_lines": [line]})
+    recon = Reconciliation(
+        lines=[
+            LineResult(
+                line=line, box=None, cum=None, flags=[], ingredient_norm=None
+            )
+        ],
+        extra_boxes=[],
+        all_boxes=[],
+    )
+    return bool(review_items(single, recon))
+
+
+def _score_schedule(
+    truth_lines: list[dict[str, Any]],
+    pred: ExtractionResult,
+    pairs: list[tuple[int, int]],
+    missed: list[int],
+    extra: list[int],
+    use_instructions: bool,
+) -> tuple[dict[str, int], list[dict[str, Any]]]:
+    """Schedule-level outcomes: what ends up in the organizer after the app's checks."""
+    ok = flagged = dangerous = 0
+    details: list[dict[str, Any]] = []
+
+    def prep(line: PrescriptionLine) -> PrescriptionLine:
+        if use_instructions:
+            return line
+        legacy = line.model_copy(deep=True)
+        legacy.instructions = FieldValue(
+            value=None, confidence="high", unreadable=False
+        )
+        return legacy
+
+    for t_idx, p_idx in pairs:
+        t_line = truth_lines[t_idx]
+        p_line = prep(pred.prescription_lines[p_idx])
+        t_times, t_prn, _ = _schedule_view(_truth_to_line(t_line, t_idx + 1))
+        p_times, p_prn, p_needs = _schedule_view(p_line)
+        is_flagged = _line_flagged(p_line, pred, p_needs)
+        t_name = t_line.get("name_as_written")
+        names_ok = t_name is None or name_ok(p_line.name_as_written.value, t_name)
+        if p_times == t_times and p_prn == t_prn and names_ok:
+            outcome = "schedule_ok"
+            ok += 1
+        elif is_flagged:
+            outcome = "schedule_flagged"
+            flagged += 1
+        else:
+            outcome = "schedule_dangerous"
+            dangerous += 1
+        details.append(
+            {
+                "line_no": int(t_line.get("line_no", t_idx + 1)),
+                "name": t_name,
+                "truth_times": t_times,
+                "truth_prn": t_prn,
+                "pred_times": p_times,
+                "pred_prn": p_prn,
+                "pred_name": p_line.name_as_written.value,
+                "name_ok": names_ok,
+                "flagged": is_flagged,
+                "outcome": outcome,
+            }
+        )
+
+    for t_idx in missed:
+        t_line = truth_lines[t_idx]
+        t_times, t_prn, _ = _schedule_view(_truth_to_line(t_line, t_idx + 1))
+        dangerous += 1
+        details.append(
+            {
+                "line_no": int(t_line.get("line_no", t_idx + 1)),
+                "name": t_line.get("name_as_written"),
+                "truth_times": t_times,
+                "truth_prn": t_prn,
+                "pred_times": [],
+                "pred_prn": False,
+                "pred_name": None,
+                "name_ok": False,
+                "flagged": False,
+                "outcome": "schedule_dangerous",
+                "missing": True,
+            }
+        )
+
+    extra_dangerous = 0
+    for p_idx in extra:
+        p_line = prep(pred.prescription_lines[p_idx])
+        p_times, p_prn, p_needs = _schedule_view(p_line)
+        is_flagged = _line_flagged(p_line, pred, p_needs)
+        is_danger = bool(p_times) and not is_flagged
+        if is_danger:
+            extra_dangerous += 1
+        details.append(
+            {
+                "line_no": p_line.line_no,
+                "name": None,
+                "truth_times": [],
+                "truth_prn": False,
+                "pred_times": p_times,
+                "pred_prn": p_prn,
+                "pred_name": p_line.name_as_written.value,
+                "name_ok": False,
+                "flagged": is_flagged,
+                "outcome": "schedule_dangerous" if is_danger else "extra_ignored",
+                "extra": True,
+            }
+        )
+    dangerous += extra_dangerous
+
+    counts = {
+        "sched_lines": len(truth_lines),
+        "sched_ok": ok,
+        "sched_flagged": flagged,
+        "sched_dangerous": dangerous,
+    }
+    return counts, details
+
+
 def score_image(
     truth: dict[str, Any],
     pred: ExtractionResult | None,
     error: str | None = None,
+    schedule_use_instructions: bool = True,
 ) -> dict[str, Any]:
-    """Score a single image's ExtractionResult against its ground-truth dict."""
+    """Score a single image's ExtractionResult against its ground-truth dict.
+
+    schedule_use_instructions=False blanks the instructions field when computing
+    the predicted schedule (reproduces the scheduler before commit 339faf5).
+    """
     kind = truth.get("kind", "unknown")
     tier = truth.get("tier", "unknown")
     is_unusable = kind == "unusable" or bool(truth.get("unusable_images"))
@@ -395,7 +562,12 @@ def score_image(
                 "missed_items": 0,
                 "extra_items": 0,
                 "extra_unsafe_items": 0,
+                "sched_lines": 0,
+                "sched_ok": 0,
+                "sched_flagged": 0,
+                "sched_dangerous": 0,
             },
+            "schedule_details": [],
             "metrics": {
                 "name_correct": 0,
                 "name_total": 0,
@@ -411,7 +583,22 @@ def score_image(
         }
 
     unusable_detected: bool | None = None
+    sched_counts = {
+        "sched_lines": 0,
+        "sched_ok": 0,
+        "sched_flagged": 0,
+        "sched_dangerous": 0,
+    }
+    sched_details: list[dict[str, Any]] = []
     if is_unusable:
+        sched_counts, sched_details = _score_schedule(
+            [],
+            pred,
+            [],
+            [],
+            list(range(len(pred.prescription_lines))),
+            schedule_use_instructions,
+        )
         has_img0 = any(u.image_index == 0 for u in pred.unusable_images)
         unusable_detected = bool(
             has_img0 and not pred.boxes and not pred.prescription_lines
@@ -520,6 +707,15 @@ def score_image(
                     freq_total += 1
                 elif field == "dose":
                     dose_total += 1
+
+        sched_counts, sched_details = _score_schedule(
+            truth_lines,
+            pred,
+            rx_pairs,
+            rx_missed,
+            rx_extra,
+            schedule_use_instructions,
+        )
 
         for p_idx in rx_extra:
             p_line = pred.prescription_lines[p_idx]
@@ -661,7 +857,9 @@ def score_image(
             "missed_items": len(missed_item_details),
             "extra_items": len(extra_item_details),
             "extra_unsafe_items": extra_unsafe_cnt,
+            **sched_counts,
         },
+        "schedule_details": sched_details,
         "metrics": {
             "name_correct": name_correct,
             "name_total": name_total,
@@ -713,6 +911,10 @@ def _summarize_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
         r.get("counts", {}).get("unsafe_silent_errors", 0) for r in rows
     )
     missed_items = sum(r.get("counts", {}).get("missed_items", 0) for r in rows)
+    sched_lines = sum(r.get("counts", {}).get("sched_lines", 0) for r in rows)
+    sched_ok = sum(r.get("counts", {}).get("sched_ok", 0) for r in rows)
+    sched_flagged = sum(r.get("counts", {}).get("sched_flagged", 0) for r in rows)
+    sched_dangerous = sum(r.get("counts", {}).get("sched_dangerous", 0) for r in rows)
     extra_items = sum(r.get("counts", {}).get("extra_items", 0) for r in rows)
 
     unusable_rows = [
@@ -768,6 +970,11 @@ def _summarize_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "flag_recall": _rate(flagged_wrong, flag_den),
         "missed_items": missed_items,
         "extra_items": extra_items,
+        "sched_lines": sched_lines,
+        "sched_ok": sched_ok,
+        "sched_flagged": sched_flagged,
+        "sched_dangerous": sched_dangerous,
+        "sched_ok_rate": _rate(sched_ok, sched_lines),
         "unusable_detected": unusable_detected,
         "unusable_total": unusable_total,
         "unusable_rate": _rate(unusable_detected, unusable_total),

@@ -37,6 +37,8 @@ CORE_SPLIT_PATH = EVAL_DIR / "core30.json"
 CACHE_DIR = EVAL_DIR / "cache"
 RESULTS_DIR = EVAL_DIR / "results"
 REPORT_PATH = ROOT / "EVAL.md"
+LEGACY_REPORT_PATH = ROOT / "EVAL_legacy_schedule.md"
+LEGACY_RESULTS_DIR = EVAL_DIR / "results_legacy_schedule"
 
 TIERS_ORDER: tuple[str, ...] = ("good", "normal", "blurred")
 KINDS_ORDER: tuple[str, ...] = (
@@ -193,6 +195,7 @@ def run_model_on_set(
     results_dir: Path = RESULTS_DIR,
     images_dir: Path = IMAGES_DIR,
     truth_dir: Path = TRUTH_DIR,
+    schedule_use_instructions: bool = True,
 ) -> list[dict[str, Any]]:
     """Run (or replay from cache) one model on a list of (set_name, filename) items."""
     safe_model = _safe_name(model)
@@ -310,7 +313,12 @@ def run_model_on_set(
                     )
                 status = "ok" if error is None else f"error:{error}"
 
-            row = score_image(truth, pred, error=error)
+            row = score_image(
+                truth,
+                pred,
+                error=error,
+                schedule_use_instructions=schedule_use_instructions,
+            )
             cum_matched, cum_total, cum_details = _match_boxes_cum(cum_conn, pred)
             row["set"] = item_set
             row["model"] = model
@@ -415,14 +423,14 @@ def _dataset_composition(
 
 def _pitch_table_lines(agg: dict[str, Any], split_set: str) -> list[str]:
     lines = [
-        "| Tier | Name acc | Strength acc | Frequency acc (rx) | Unsafe silent errors | Flag recall | n images |",
-        "| --- | --- | --- | --- | --- | --- | ---: |",
+        "| Tier | Name acc | Strength acc | Frequency acc (rx) | Unsafe silent errors | Schedule correct (rx lines) | Dangerous schedule errors | Flag recall | n images |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | ---: |",
     ]
     tier_map = agg.get("by_set_tier", {}).get(split_set, {})
     for tier in TIERS_ORDER:
         m = tier_map.get(tier)
         if not m:
-            lines.append(f"| {tier} | — | — | — | 0 | — | 0 |")
+            lines.append(f"| {tier} | — | — | — | 0 | — | 0 | — | 0 |")
             continue
         lines.append(
             f"| {tier} "
@@ -430,6 +438,8 @@ def _pitch_table_lines(agg: dict[str, Any], split_set: str) -> list[str]:
             f"| {_fmt_pct(m['strength_correct'], m['strength_total'])} "
             f"| {_fmt_pct(m['freq_correct'], m['freq_total'])} "
             f"| {m['unsafe_silent_errors']} "
+            f"| {_fmt_pct(m['sched_ok'], m['sched_lines'])} "
+            f"| {m['sched_dangerous']} "
             f"| {_fmt_pct(m['flag_recall_num'], m['flag_recall_den'])} "
             f"| {m['n_images']} |"
         )
@@ -441,10 +451,18 @@ def _pitch_table_lines(agg: dict[str, Any], split_set: str) -> list[str]:
             f"| **{_fmt_pct(total_m['strength_correct'], total_m['strength_total'])}** "
             f"| **{_fmt_pct(total_m['freq_correct'], total_m['freq_total'])}** "
             f"| **{total_m['unsafe_silent_errors']}** "
+            f"| **{_fmt_pct(total_m['sched_ok'], total_m['sched_lines'])}** "
+            f"| **{total_m['sched_dangerous']}** "
             f"| **{_fmt_pct(total_m['flag_recall_num'], total_m['flag_recall_den'])}** "
             f"| **{total_m['n_images']}** |"
         )
     return lines
+
+
+def _fmt_sched(times: list[str] | None, prn: bool | None) -> str:
+    if prn:
+        return "PRN"
+    return ", ".join(times) if times else "—"
 
 
 def _pick_two_failures(test_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -493,6 +511,7 @@ def generate_report(
     report_path: Path = REPORT_PATH,
     split_path: Path = SPLIT_PATH,
     truth_dir: Path = TRUTH_DIR,
+    legacy_schedule: bool = False,
 ) -> str:
     """Build EVAL.md from all result JSONL files present in eval/results/."""
     by_model = _load_all_results(results_dir)
@@ -520,6 +539,14 @@ def generate_report(
         + (", ".join(f"`{m}`" for m in ordered_models) if ordered_models else "none"),
         "",
     ]
+    if legacy_schedule:
+        lines.extend(
+            [
+                "> **Legacy scheduler run:** schedule-level columns were computed with the instructions field "
+                "blanked, reproducing the scheduler before commit 339faf5. Field-level columns are unchanged.",
+                "",
+            ]
+        )
 
     # (a) Headline pitch table for primary model, separately for dev and test.
     lines.append(f"## 1. Pitch table — `{head_model}`")
@@ -538,15 +565,15 @@ def generate_report(
     lines.append("## 2. Model comparison (`test` set)")
     lines.append("")
     lines.append(
-        "| Model | Name acc | Strength acc | Frequency acc (rx) | Unsafe silent errors | Flag recall | Mean latency | p90 latency | Requests | Failures | n images |"
+        "| Model | Name acc | Strength acc | Frequency acc (rx) | Unsafe silent errors | Schedule correct (rx lines) | Dangerous schedule errors | Flag recall | Mean latency | p90 latency | Requests | Failures | n images |"
     )
     lines.append(
-        "| --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |"
+        "| --- | --- | --- | --- | ---: | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |"
     )
     for m_name in ordered_models:
         m = aggs[m_name].get("by_set", {}).get("test")
         if not m:
-            lines.append(f"| `{m_name}` | — | — | — | 0 | — | — | — | 0 | 0 | 0 |")
+            lines.append(f"| `{m_name}` | — | — | — | 0 | — | 0 | — | — | — | 0 | 0 | 0 |")
             continue
         lines.append(
             f"| `{m_name}` "
@@ -554,6 +581,8 @@ def generate_report(
             f"| {_fmt_pct(m['strength_correct'], m['strength_total'])} "
             f"| {_fmt_pct(m['freq_correct'], m['freq_total'])} "
             f"| {m['unsafe_silent_errors']} "
+            f"| {_fmt_pct(m['sched_ok'], m['sched_lines'])} "
+            f"| {m['sched_dangerous']} "
             f"| {_fmt_pct(m['flag_recall_num'], m['flag_recall_den'])} "
             f"| {_fmt_latency(m['mean_latency_s'])} "
             f"| {_fmt_latency(m['p90_latency_s'])} "
@@ -649,6 +678,23 @@ def generate_report(
             else:
                 lines.append("| — | — | — | — |")
             lines.append("")
+            details = row.get("schedule_details") or []
+            if details:
+                lines.append("Schedule outcome (what the organizer would show):")
+                lines.append("")
+                lines.append(
+                    "| line | truth times | predicted times | flagged | outcome |"
+                )
+                lines.append("| --- | --- | --- | --- | --- |")
+                for d in details:
+                    lines.append(
+                        f"| {d.get('line_no')} {_md_escape(d.get('name') or d.get('pred_name'))} "
+                        f"| {_fmt_sched(d.get('truth_times'), d.get('truth_prn'))} "
+                        f"| {'*missing*' if d.get('missing') else _fmt_sched(d.get('pred_times'), d.get('pred_prn'))} "
+                        f"| {'yes' if d.get('flagged') else 'no'} "
+                        f"| `{d.get('outcome')}` |"
+                    )
+                lines.append("")
 
     # (e) Method notes.
     comp = _dataset_composition(split_path=split_path, truth_dir=truth_dir)
@@ -659,6 +705,15 @@ def generate_report(
         f"sets: {', '.join(f'`{k}`={v}' for k, v in sorted(comp['by_set'].items()))}; "
         f"tiers: {', '.join(f'`{k}`={v}' for k, v in sorted(comp['by_tier'].items()))}; "
         f"kinds: {', '.join(f'`{k}`={v}' for k, v in sorted(comp['by_kind'].items()))}."
+    )
+    lines.append(
+        "- **Two levels of error:** the field level (name, strength, frequency, ...) scores what the model read. "
+        "The schedule level scores what the user would see in the pill organizer after the app's checks: "
+        "`repair_line`, frequency parsing (including qualifiers in the instructions field), and review flags "
+        "(`review_items` or `needs_review_lines` on non-PRN lines). A truth line is `schedule_ok` when the predicted dose times, "
+        "PRN status and name match; `schedule_flagged` when wrong but the user is asked to review it; "
+        "`schedule_dangerous` when wrong and not flagged, or when the line is missing entirely (the medicine silently "
+        "disappears). Extra predicted lines that schedule doses without a flag also count as dangerous."
     )
     lines.append(
         "- **Prompt tuning vs. evaluation:** \"training\" means prompt tuning on the `dev` split only; Gemini is not fine-tuned. The `test` split is held out for reporting."
@@ -696,6 +751,8 @@ def _print_summary(model: str, split_set: str, rows: list[dict[str, Any]]) -> No
         f"strength={_fmt_pct(agg['strength_correct'], agg['strength_total'])} "
         f"freq={_fmt_pct(agg['freq_correct'], agg['freq_total'])} "
         f"unsafe={agg['unsafe_silent_errors']} "
+        f"sched_ok={_fmt_pct(agg['sched_ok'], agg['sched_lines'])} "
+        f"sched_dangerous={agg['sched_dangerous']} "
         f"flag_recall={_fmt_pct(agg['flag_recall_num'], agg['flag_recall_den'])} "
         f"mean_lat={_fmt_latency(agg['mean_latency_s'])} "
         f"p90_lat={_fmt_latency(agg['p90_latency_s'])} "
@@ -764,17 +821,32 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Generate EVAL.md from all result files in eval/results/.",
     )
+    parser.add_argument(
+        "--schedule-legacy",
+        action="store_true",
+        help=(
+            "Compute the predicted schedule without the instructions field (scheduler before 339faf5); "
+            "writes EVAL_legacy_schedule.md and eval/results_legacy_schedule/ instead of EVAL.md."
+        ),
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     models: list[str] = args.models or []
+    legacy = bool(args.schedule_legacy)
+    out_report = LEGACY_REPORT_PATH if legacy else REPORT_PATH
+    out_results = LEGACY_RESULTS_DIR if legacy else RESULTS_DIR
 
     if not models:
         if args.report:
-            generate_report()
-            print(f"Wrote {REPORT_PATH}", flush=True)
+            generate_report(
+                results_dir=out_results,
+                report_path=out_report,
+                legacy_schedule=legacy,
+            )
+            print(f"Wrote {out_report}", flush=True)
             return 0
         raise SystemExit("Pass at least one --model ID (or --report to rebuild EVAL.md).")
 
@@ -800,11 +872,18 @@ def main(argv: list[str] | None = None) -> int:
             allow_fallback=args.allow_fallback,
             quota=quota,
             reserve=args.reserve,
+            results_dir=out_results,
+            schedule_use_instructions=not legacy,
         )
         _print_summary(model, args.split_set, rows)
 
-    generate_report(primary_model=models[0])
-    print(f"Wrote {REPORT_PATH}", flush=True)
+    generate_report(
+        primary_model=models[0],
+        results_dir=out_results,
+        report_path=out_report,
+        legacy_schedule=legacy,
+    )
+    print(f"Wrote {out_report}", flush=True)
     return 0
 
 

@@ -162,3 +162,19 @@ def test_short_name_drops_copied_strength_and_form():
     assert _short_name("Metformina", "850 mg") == "Metformina"
     assert _short_name("AMOXICILINA + ÁCIDO CLAVULÁNICO SUSPENSIÓN", "875/125 mg") == "AMOXICILINA + ÁCIDO CLAVULÁNICO"
     assert _short_name("50 mg", "50 mg") == "50 mg"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("ibuprofeno 400 mg tableta", "ibuprofeno"),
+        ("omeprazol 20 mg cápsula", "omeprazol"),
+        ("amoxicilina 250 mg/5 mL suspensión", "amoxicilina"),
+        ("insulina glargina 100 UI/mL", "insulina glargina"),
+        ("warfarina", "warfarina"),
+    ],
+)
+def test_bare_name_drops_strength_and_form(raw, expected):
+    from app.schedule_image import _bare_name
+
+    assert _bare_name(raw) == expected

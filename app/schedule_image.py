@@ -147,6 +147,21 @@ _FORM_WORDS_RE = re.compile(
 )
 
 
+_TRAILING_STRENGTH_RE = re.compile(
+    r"\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|mL|ui|UI|%)(?:/\d*\s*m[lL])?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _bare_name(name: str) -> str:
+    """"ibuprofeno 400 mg tableta" → "ibuprofeno", for the PRN strip and alert lines."""
+    short = name
+    for _ in range(2):
+        short = _FORM_WORDS_RE.sub("", short).strip()
+        short = _TRAILING_STRENGTH_RE.sub("", short).strip()
+    return short or name
+
+
 def _short_name(name: str, strength: str) -> str:
     """Drop a trailing strength and dosage form copied into the name ("losartán 50 mg
     tableta" → "losartán"); the strength is printed on its own line under the name."""
@@ -389,7 +404,7 @@ def _build_row_specs(lines: list[PrescriptionLine]) -> tuple[
     prn_items: list[tuple[str, list[str]]] = []
     for _, name, raw_tags in schedule.prn:
         formatted = [_format_tag(t) for t in raw_tags]
-        prn_items.append((name, formatted))
+        prn_items.append((_bare_name(name), formatted))
 
     return rows, prn_items
 
@@ -818,7 +833,7 @@ def _layout_pass(
         for level_es, label_a, label_b in alerts:
             level_up = level_es.strip().upper()
             prefix = "!!" if level_up == "GRAVE" else "!"
-            text_line = f"{prefix} {level_up}  {label_a} + {label_b}"
+            text_line = f"{prefix} {level_up}  {_bare_name(label_a)} + {_bare_name(label_b)}"
             alns, afnt, apx = _fit_text(
                 text_line,
                 "mono",

@@ -5,18 +5,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Su fórmula — MediClaro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/revisar.js" defer></script>
 </head>
 <body>
   <div class="page page--results">
     <header class="site-header">
       <h1>Su fórmula</h1>
       {% if result.model_used or result.elapsed_s is not none %}
-      <p class="run-meta">
-        {% if result.model_used %}{{ result.model_used }}{% endif %}
-        {% if result.model_used and result.elapsed_s is not none %} · {% endif %}
-        {% if result.elapsed_s is not none %}{{ "%.1f"|format(result.elapsed_s) }} s{% endif %}
-      </p>
+      <!-- model: {{ result.model_used or '' }}{% if result.model_used and result.elapsed_s is not none %} · {% endif %}{% if result.elapsed_s is not none %}{{ "%.1f"|format(result.elapsed_s) }} s{% endif %} -->
       {% endif %}
     </header>
 
@@ -102,7 +102,7 @@
               <li class="flag flag--ok">VERIFICADO INVIMA</li>
               {% endif %}
               {% for flag in box_res.flags %}
-              <li class="flag flag--warn">{{ flag_labels.get(flag, flag) }}</li>
+              <li class="flag flag--warn"><span class="flag-marker" aria-hidden="true">[!]</span> {{ flag_labels.get(flag, flag) }}</li>
               {% endfor %}
             </ul>
           </li>
@@ -205,26 +205,33 @@
         <div class="pastillero">
           {% for slot in slots %}
           <section class="slot-section" aria-labelledby="slot-{{ slot.key }}">
-            <h3 id="slot-{{ slot.key }}">{{ slot.label }}</h3>
-            {% if slot.doses %}
-            <ul class="dose-list">
-              {% for dose in slot.doses %}
-              <li class="dose-item">
-                {{ med_glyph(line_index_map.get(dose.line_no, 0), 22) }}
-                <span class="dose-time">{{ dose.time_str }}</span>
-                <span class="dose-name">{{ dose.name }}</span>
-                {% if dose.dose_text %}
-                <span class="dose-amount">{{ dose.dose_text }}</span>
-                {% endif %}
-                {% if dose.tags %}
-                <span class="dose-tags">({{ dose.tags | join(", ") }})</span>
-                {% endif %}
-              </li>
-              {% endfor %}
-            </ul>
-            {% else %}
-            <p class="slot-empty">Sin tomas.</p>
-            {% endif %}
+            <h3 class="slot-lid mono" id="slot-{{ slot.key }}">{{ slot.label }}</h3>
+            <div class="slot-well">
+              {% if slot.doses %}
+              <ul class="dose-list">
+                {% for dose in slot.doses %}
+                <li class="dose-item">
+                  <button type="button" class="dose-toggle" aria-pressed="false">
+                    <span class="dose-top">
+                      {{ med_glyph(line_index_map.get(dose.line_no, 0), 22) }}
+                      <span class="dose-time mono">{{ dose.time_str }}</span>
+                    </span>
+                    <span class="dose-name">{{ dose.name }}</span>
+                    {% if dose.dose_text %}
+                    <span class="dose-amount mono">{{ dose.dose_text }}</span>
+                    {% endif %}
+                    {% if dose.tags %}
+                    <span class="dose-tags">({{ dose.tags | join(", ") }})</span>
+                    {% endif %}
+                    <span class="dose-taken-badge mono" aria-hidden="true">✓ tomada</span>
+                  </button>
+                </li>
+                {% endfor %}
+              </ul>
+              {% else %}
+              <p class="slot-empty">Vacío</p>
+              {% endif %}
+            </div>
           </section>
           {% endfor %}
         </div>
@@ -234,7 +241,7 @@
           <h3 id="heading-prn">Solo si lo necesita</h3>
           <ul class="dose-list">
             {% for item in prn_items %}
-            <li class="dose-item">
+            <li class="dose-item dose-item--prn">
               {{ med_glyph(line_index_map.get(item.line_no, 0), 22) }}
               <span class="dose-name">{{ item.name }}</span>
               {% if item.tags %}

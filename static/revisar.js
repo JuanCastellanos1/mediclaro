@@ -53,3 +53,33 @@
 
   updateState();
 })();
+
+if (document.querySelector(".pastillero")) {
+  (function () {
+    var buttons = document.querySelectorAll(".pastillero .dose-toggle");
+
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener("click", function (event) {
+        var btn = event.currentTarget;
+        var isTaken = btn.getAttribute("aria-pressed") === "true";
+        var nextState = !isTaken;
+
+        btn.setAttribute("aria-pressed", nextState ? "true" : "false");
+        btn.classList.toggle("is-taken", nextState);
+
+        var slot = btn.closest(".slot-section");
+        if (slot) {
+          var slotButtons = slot.querySelectorAll(".dose-toggle");
+          var allTaken = slotButtons.length > 0;
+          for (var j = 0; j < slotButtons.length; j++) {
+            if (slotButtons[j].getAttribute("aria-pressed") !== "true") {
+              allTaken = false;
+              break;
+            }
+          }
+          slot.classList.toggle("is-filled", allTaken);
+        }
+      });
+    }
+  })();
+}

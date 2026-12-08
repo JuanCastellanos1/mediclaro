@@ -4,16 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MediClaro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/inicio.js" defer></script>
 </head>
 <body>
   <div class="page">
-    <header class="site-header">
-      <h1>MediClaro</h1>
+    <header class="site-header site-header--brand">
+      <p class="site-brand">MediClaro</p>
     </header>
 
     <main class="inicio">
-      <p class="lead">Toma una foto de la fórmula y de las cajas</p>
+      <h1 class="lead">Toma una foto de la fórmula y de las cajas</h1>
 
       {% if error_message %}
       <div class="error-box" role="alert">
@@ -30,8 +34,9 @@
       >
         <div class="capture-actions">
           <div class="capture-field">
-            <label class="capture-button capture-button--primary">
-              <span>Foto de la fórmula</span>
+            <label class="capture-button capture-button--formula">
+              <span class="capture-kicker mono" aria-hidden="true">FÓRMULA · RECETA</span>
+              <span class="capture-title">Foto de la fórmula</span>
               <input
                 class="visually-hidden"
                 id="input-formula"
@@ -41,12 +46,13 @@
                 capture="environment"
               >
             </label>
-            <p class="file-feedback" id="formula-feedback" aria-live="polite"></p>
+            <p class="file-feedback mono" id="formula-feedback" aria-live="polite"></p>
           </div>
 
           <div class="capture-field">
-            <label class="capture-button">
-              <span>Fotos de las cajas</span>
+            <label class="capture-button capture-button--cajas">
+              <span class="capture-kicker mono" aria-hidden="true">CAJAS · EMPAQUES</span>
+              <span class="capture-title">Fotos de las cajas</span>
               <input
                 class="visually-hidden"
                 id="input-cajas"
@@ -57,7 +63,7 @@
                 multiple
               >
             </label>
-            <p class="file-feedback" id="cajas-feedback" aria-live="polite"></p>
+            <p class="file-feedback mono" id="cajas-feedback" aria-live="polite"></p>
           </div>
         </div>
 
@@ -65,65 +71,29 @@
           Leer fórmula
         </button>
 
-        <p class="status-message" id="form-status" aria-live="polite"></p>
+        <section class="reading-panel" id="reading-panel" hidden aria-label="Leyendo su fórmula">
+          <div class="reading-preview" id="reading-preview" hidden>
+            <img class="reading-thumb" id="reading-thumb" alt="Vista previa de la foto enviada">
+            <div class="scanning-rule" aria-hidden="true"></div>
+          </div>
+          <div class="reading-log mono" id="form-status" aria-live="polite"></div>
+        </section>
       </form>
 
       <aside class="paper-strip" aria-label="Privacidad de sus fotos">
-        <p>Sus fotos se leen para organizar sus medicamentos y no se guardan.</p>
+        <p>MediClaro no guarda sus fotos. Para leerlas se envían a Google Gemini en su versión gratuita, y Google puede usarlas para mejorar sus servicios. Use fórmulas de prueba o tape su nombre y documento antes de tomar la foto.</p>
       </aside>
+
+      <p class="steps-strip mono">
+        <span>1 · Leemos la foto</span>
+        <span>2 · Usted confirma</span>
+        <span>3 · Armamos su pastillero</span>
+      </p>
     </main>
 
     <footer class="site-footer">
       <p>Información, no consejo médico.</p>
     </footer>
   </div>
-
-  <script>
-    (function () {
-      var formulaInput = document.getElementById("input-formula");
-      var cajasInput = document.getElementById("input-cajas");
-      var formulaFeedback = document.getElementById("formula-feedback");
-      var cajasFeedback = document.getElementById("cajas-feedback");
-      var form = document.getElementById("upload-form");
-      var submitButton = document.getElementById("submit-button");
-      var statusEl = document.getElementById("form-status");
-
-      if (formulaInput && formulaFeedback) {
-        formulaInput.addEventListener("change", function () {
-          if (formulaInput.files && formulaInput.files.length > 0) {
-            formulaFeedback.textContent = "Seleccionada: " + formulaInput.files[0].name;
-          } else {
-            formulaFeedback.textContent = "";
-          }
-        });
-      }
-
-      if (cajasInput && cajasFeedback) {
-        cajasInput.addEventListener("change", function () {
-          var files = cajasInput.files;
-          if (!files || files.length === 0) {
-            cajasFeedback.textContent = "";
-            return;
-          }
-          var names = [];
-          for (var i = 0; i < files.length; i++) {
-            names.push(files[i].name);
-          }
-          cajasFeedback.textContent =
-            files.length === 1
-              ? "1 caja: " + names[0]
-              : files.length + " cajas: " + names.join(", ");
-        });
-      }
-
-      if (form && submitButton && statusEl) {
-        form.addEventListener("submit", function () {
-          submitButton.disabled = true;
-          statusEl.textContent =
-            "Leyendo su fórmula… puede tardar hasta un minuto.";
-        });
-      }
-    })();
-  </script>
 </body>
 </html>

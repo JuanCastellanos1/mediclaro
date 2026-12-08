@@ -1,0 +1,47 @@
+{
+  "image": "rx_print_01_blur.jpg",
+  "kind": "rx_printed",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "losartán",
+      "active_ingredient": null,
+      "strength": "50 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "una vez al día",
+      "duration": "permanente",
+      "instructions": "en la mañana"
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "metformina",
+      "active_ingredient": null,
+      "strength": "850 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "1-0-1",
+      "duration": "permanente",
+      "instructions": "con las comidas"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "Lipitor",
+      "active_ingredient": "atorvastatina",
+      "strength": "20 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "1 vez al día en la noche",
+      "duration": "90 días",
+      "instructions": null
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=arial.ttf; degraded: gaussian_blur(r=2.57), jpeg_reencode(q=20)",
+  "source_image": "rx_print_01.jpg"
+}

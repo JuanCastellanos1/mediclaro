@@ -1,0 +1,34 @@
+{
+  "image": "box_05_blur.jpg",
+  "kind": "box_clean",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "NORVASC",
+      "active_ingredient": "Amlodipine (as besylate)",
+      "strength": "10 mg",
+      "form": "Tablets",
+      "units_per_box": "20 Tablets",
+      "registro_sanitario": null,
+      "lab": "Pfizer"
+    },
+    {
+      "image_index": 0,
+      "brand_name": "NORVASC",
+      "active_ingredient": "Amlodipine (as besylate)",
+      "strength": "5 mg",
+      "form": "Tablets",
+      "units_per_box": "20 Tablets",
+      "registro_sanitario": null,
+      "lab": "Pfizer"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "English with Cyrillic secondary text. Two boxes (10 mg and 5 mg), both frontal.; degraded: crop(top,13.7%), gaussian_blur(r=3.36)",
+  "source_image": "box_05.jpg"
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "unusable",
+  "tier": "blurred",
+  "boxes": [],
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [
+    {
+      "image_index": 0,
+      "reason": "not a medicine"
+    }
+  ],
+  "image": "unusable_02_blur.jpg",
+  "source_image": "unusable_02.jpg",
+  "notes": "degraded: rotate(deg=10.1), motion_blur(5x5_h)"
+}

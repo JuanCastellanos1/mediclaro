@@ -1,0 +1,73 @@
+{
+  "image": "box_08.jpg",
+  "kind": "box_hard",
+  "tier": "normal",
+  "difficulty": "hard",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "Atorvastatin",
+      "strength": "40 mg",
+      "form": "Film-Coated Tablets",
+      "units_per_box": "28 Calendar Pack",
+      "registro_sanitario": null,
+      "lab": "TEVA"
+    },
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "Atorvastatin",
+      "strength": "20 mg",
+      "form": "Film-coated Tablets",
+      "units_per_box": "28 Calendar Pack",
+      "registro_sanitario": null,
+      "lab": "NORTHSTAR"
+    },
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "Atorvastatin",
+      "strength": "10 mg",
+      "form": "Film-coated Tablets",
+      "units_per_box": "28 Calendar Pack",
+      "registro_sanitario": null,
+      "lab": "NORTHSTAR"
+    },
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "Atorvastatin",
+      "strength": "20 mg",
+      "form": "Film-coated Tablets",
+      "units_per_box": "28",
+      "registro_sanitario": null,
+      "lab": "RANBAXY"
+    },
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "Atorvastatin",
+      "strength": "40 mg",
+      "form": "film-coated tablets",
+      "units_per_box": null,
+      "registro_sanitario": null,
+      "lab": null
+    },
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "Atorvastatin",
+      "strength": "20 mg",
+      "form": "Film-Coated Tablets",
+      "units_per_box": "28 Calendar Pack",
+      "registro_sanitario": null,
+      "lab": "TEVA"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "English (UK). Six different atorvastatin boxes at various angles; all generic names. Box 4 (blue banner, lower right) shows only the front banner, no units or lab. Boxes ordered top-left, top-right, middle-left, middle-right (Ranbaxy), lower-right (blue banner), bottom."
+}

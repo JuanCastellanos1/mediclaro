@@ -1,0 +1,47 @@
+{
+  "image": "rx_print_02_blur.jpg",
+  "kind": "rx_printed",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "warfarina",
+      "active_ingredient": null,
+      "strength": "5 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "0-0-1",
+      "duration": "permanente",
+      "instructions": "según control de INR"
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "ibuprofeno",
+      "active_ingredient": null,
+      "strength": "400 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "cada 8 horas si hay dolor",
+      "duration": "5 días",
+      "instructions": "con las comidas"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "omeprazol",
+      "active_ingredient": null,
+      "strength": "20 mg",
+      "form": "cápsula",
+      "dose": "1 cápsula",
+      "frequency": "en ayunas",
+      "duration": "30 días",
+      "instructions": null
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=arialbd.ttf; degraded: motion_blur(5x5_h), low_light(b=0.52,c=0.6)",
+  "source_image": "rx_print_02.jpg"
+}

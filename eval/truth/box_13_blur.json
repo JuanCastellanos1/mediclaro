@@ -1,0 +1,24 @@
+{
+  "image": "box_13_blur.jpg",
+  "kind": "box_hard",
+  "tier": "blurred",
+  "difficulty": "hard",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "LONAZEP 0.5",
+      "active_ingredient": "Clonazepam IP",
+      "strength": "0.5 mg",
+      "form": "Tablets",
+      "units_per_box": null,
+      "registro_sanitario": null,
+      "lab": "Sun Pharma Laboratories"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "English (India). Hand-held blurry blister strip. Brand reads LONAZEP 0.5 but letters are uncertain (could be read as LOMAZEP); lab reading uncertain.; degraded: gaussian_blur(r=2.73), low_light(b=0.52,c=0.6)",
+  "source_image": "box_13.jpg"
+}

@@ -1,0 +1,33 @@
+{
+  "image": "box_06.jpg",
+  "kind": "box_clean",
+  "tier": "good",
+  "difficulty": "normal",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "OCSAAR PLUS",
+      "active_ingredient": "Losartan potassium + Hydrochlorothiazide",
+      "strength": "50 mg + 12.50 mg",
+      "form": "Tablets",
+      "units_per_box": "30 Tablets",
+      "registro_sanitario": null,
+      "lab": "MSD"
+    },
+    {
+      "image_index": 0,
+      "brand_name": "OCSAAR",
+      "active_ingredient": "Losartan potassium",
+      "strength": "50 mg",
+      "form": "Tablets",
+      "units_per_box": "30 Tablets",
+      "registro_sanitario": null,
+      "lab": "MSD"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "English with Cyrillic secondary text. Two boxes: Ocsaar Plus (combination) and Ocsaar 50 mg."
+}

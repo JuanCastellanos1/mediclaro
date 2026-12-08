@@ -1,0 +1,24 @@
+{
+  "image": "box_16_blur.jpg",
+  "kind": "box_clean",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "Lozap H",
+      "active_ingredient": "losartanum kalicum/hydrochlorothiazidum",
+      "strength": "50 mg/12,5 mg",
+      "form": "potahované tablety",
+      "units_per_box": "90 potahovaných tablet",
+      "registro_sanitario": null,
+      "lab": "ZENTIVA"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "Czech. Angled but fully legible; combination product.; degraded: low_light(b=0.57,c=0.6), gaussian_blur(r=2.81)",
+  "source_image": "box_16.jpg"
+}

@@ -1,0 +1,46 @@
+{
+  "image": "rx_hand_07.jpg",
+  "kind": "rx_handwritten",
+  "tier": "good",
+  "difficulty": "hard",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "sertralina",
+      "active_ingredient": null,
+      "strength": "100 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "una vez al día",
+      "duration": "30 días",
+      "instructions": "en la mañana"
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "tramadol",
+      "active_ingredient": null,
+      "strength": "50 mg",
+      "form": "cápsula",
+      "dose": "1 cápsula",
+      "frequency": "cada 8 horas",
+      "duration": "5 días",
+      "instructions": "si hay dolor"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "acetaminofén",
+      "active_ingredient": null,
+      "strength": "500 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "cada 6 horas",
+      "duration": "5 días",
+      "instructions": null
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=nothingyoucoulddo__NothingYouCouldDo.ttf"
+}

@@ -1,0 +1,47 @@
+{
+  "image": "rx_print_06_blur.jpg",
+  "kind": "rx_printed",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "levotiroxina",
+      "active_ingredient": null,
+      "strength": "50 mcg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "en ayunas",
+      "duration": "permanente",
+      "instructions": "30 minutos antes del desayuno"
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "hidroclorotiazida",
+      "active_ingredient": null,
+      "strength": "25 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "una vez al día",
+      "duration": "30 días",
+      "instructions": "en la mañana"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "prednisolona",
+      "active_ingredient": null,
+      "strength": "5 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "tres veces al día",
+      "duration": "7 días",
+      "instructions": "con las comidas"
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=times.ttf; degraded: jpeg_reencode(q=20), gaussian_blur(r=2.84)",
+  "source_image": "rx_print_06.jpg"
+}

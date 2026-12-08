@@ -1,0 +1,47 @@
+{
+  "image": "rx_hand_03_blur.jpg",
+  "kind": "rx_handwritten",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "Cozaar",
+      "active_ingredient": "losartán potásico",
+      "strength": "50 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "1-0-1",
+      "duration": "permanente",
+      "instructions": null
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "hidroclorotiazida",
+      "active_ingredient": null,
+      "strength": "25 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "una vez al día",
+      "duration": "30 días",
+      "instructions": "en la mañana"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "atorvastatina",
+      "active_ingredient": null,
+      "strength": "40 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "1 vez al día en la noche",
+      "duration": "permanente",
+      "instructions": null
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=nothingyoucoulddo__NothingYouCouldDo.ttf; degraded: low_light(b=0.57,c=0.6), gaussian_blur(r=3.76)",
+  "source_image": "rx_hand_03.jpg"
+}

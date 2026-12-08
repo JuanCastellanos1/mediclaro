@@ -1,0 +1,23 @@
+{
+  "image": "box_19.jpg",
+  "kind": "box_clean",
+  "tier": "good",
+  "difficulty": "normal",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "Ibalgin Rapidcaps",
+      "active_ingredient": "ibuprofenum",
+      "strength": "400 mg",
+      "form": "měkké tobolky",
+      "units_per_box": "20 měkkých tobolek",
+      "registro_sanitario": null,
+      "lab": "ZENTIVA"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "Czech. Box frontal and sharp; handwritten date over lab logo; bottom edge of box hidden by blister. ZENTIVA printed next to handwriting."
+}

@@ -1,0 +1,23 @@
+{
+  "image": "box_12.jpg",
+  "kind": "box_hard",
+  "tier": "normal",
+  "difficulty": "hard",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "Alprazolam",
+      "strength": "1 mg",
+      "form": "Orally Disintegrating Tablet",
+      "units_per_box": null,
+      "registro_sanitario": null,
+      "lab": "Par Pharmaceutical Cos., Inc."
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "English (US). Blister back and front; small print. Units per box not stated."
+}

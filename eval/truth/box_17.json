@@ -1,0 +1,23 @@
+{
+  "image": "box_17.jpg",
+  "kind": "box_clean",
+  "tier": "good",
+  "difficulty": "normal",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "Doreta",
+      "active_ingredient": "Tramadoli hydrochloridum + Paracetamolum",
+      "strength": "75 mg + 650 mg",
+      "form": "tabletki powlekane",
+      "units_per_box": "60 tabletek powlekanych",
+      "registro_sanitario": null,
+      "lab": "KRKA"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "Polish. Frontal box plus blisters; combination of tramadol and paracetamol."
+}

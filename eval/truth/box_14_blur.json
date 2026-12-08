@@ -1,0 +1,24 @@
+{
+  "image": "box_14_blur.jpg",
+  "kind": "box_hard",
+  "tier": "blurred",
+  "difficulty": "hard",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "DICLOFLEX 50mg",
+      "active_ingredient": "Diclofenac Sodium",
+      "strength": "50mg",
+      "form": null,
+      "units_per_box": null,
+      "registro_sanitario": null,
+      "lab": "Dexcel-Pharma Ltd."
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "English. Only 300 px wide, blister foil only, repeated text, no units.; degraded: jpeg_reencode(q=20), low_light(b=0.59,c=0.6)",
+  "source_image": "box_14.jpg"
+}

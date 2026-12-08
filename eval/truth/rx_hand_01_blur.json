@@ -1,0 +1,47 @@
+{
+  "image": "rx_hand_01_blur.jpg",
+  "kind": "rx_handwritten",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "amoxicilina",
+      "active_ingredient": null,
+      "strength": "500 mg",
+      "form": "cápsula",
+      "dose": "1 cápsula",
+      "frequency": "1-1-1",
+      "duration": "7 días",
+      "instructions": "completar tratamiento"
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "acetaminofén",
+      "active_ingredient": null,
+      "strength": "500 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "cada 8 horas",
+      "duration": "5 días",
+      "instructions": null
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "loratadina",
+      "active_ingredient": null,
+      "strength": "10 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "c/12h",
+      "duration": "5 días",
+      "instructions": null
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=caveat__Caveat[wght].ttf; degraded: gaussian_blur(r=2.71), low_light(b=0.46,c=0.6)",
+  "source_image": "rx_hand_01.jpg"
+}

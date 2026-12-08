@@ -9,3 +9,5 @@ data/ddinter/
 data/raw/
 eval/images/
 *.log
+eval/raw_downloads/
+eval/cache/

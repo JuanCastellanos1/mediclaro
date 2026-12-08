@@ -1,0 +1,47 @@
+{
+  "image": "rx_hand_05_blur.jpg",
+  "kind": "rx_handwritten",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "enalapril",
+      "active_ingredient": null,
+      "strength": "20 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "c/12h",
+      "duration": "permanente",
+      "instructions": null
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "espironolactona",
+      "active_ingredient": null,
+      "strength": "25 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "una vez al día",
+      "duration": "permanente",
+      "instructions": "control de potasio"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "ácido acetilsalicílico",
+      "active_ingredient": null,
+      "strength": "100 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "0-0-1",
+      "duration": "permanente",
+      "instructions": "con la cena"
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=caveat__Caveat[wght].ttf; degraded: rotate(deg=22.7), gaussian_blur(r=2.7)",
+  "source_image": "rx_hand_05.jpg"
+}

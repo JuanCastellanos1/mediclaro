@@ -1,0 +1,36 @@
+{
+  "image": "rx_hand_04_blur.jpg",
+  "kind": "rx_handwritten",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "salbutamol inhalador",
+      "active_ingredient": null,
+      "strength": "100 mcg",
+      "form": "inhalador",
+      "dose": "2 inhalaciones",
+      "frequency": "cada 6 horas",
+      "duration": "7 días",
+      "instructions": "con inhalocámara"
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "prednisolona",
+      "active_ingredient": null,
+      "strength": "5 mg",
+      "form": "tableta",
+      "dose": "2 tabletas",
+      "frequency": "una vez al día",
+      "duration": "5 días",
+      "instructions": "con el desayuno"
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=reeniebeanie__ReenieBeanie.ttf; degraded: jpeg_reencode(q=20), crop(right,13.1%)",
+  "source_image": "rx_hand_04.jpg"
+}

@@ -1,0 +1,44 @@
+{
+  "image": "box_15_blur.jpg",
+  "kind": "box_hard",
+  "tier": "blurred",
+  "difficulty": "hard",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": "HISTADINE",
+      "active_ingredient": "LORATADINE",
+      "strength": "10 mg",
+      "form": "Tablet",
+      "units_per_box": null,
+      "registro_sanitario": null,
+      "lab": "HEALTH SAVER PHARMA INC"
+    },
+    {
+      "image_index": 0,
+      "brand_name": "Pulmohex",
+      "active_ingredient": "BROMHEXINE Hydrochloride",
+      "strength": "8 mg",
+      "form": "Tablet",
+      "units_per_box": null,
+      "registro_sanitario": null,
+      "lab": "DMLI"
+    },
+    {
+      "image_index": 0,
+      "brand_name": "FLUIMUCIL",
+      "active_ingredient": "ACETYLCYSTEINE",
+      "strength": "600 mg",
+      "form": "Effervescent tablet",
+      "units_per_box": null,
+      "registro_sanitario": null,
+      "lab": null
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "English (Philippines). Three loose blister strips, partly upside down/mirrored text, harsh light. Left strip strength (10 mg) is hard to read. No box, no units. Fluimucil lab not visible.; degraded: low_light(b=0.58,c=0.6), motion_blur(5x5_h)",
+  "source_image": "box_15.jpg"
+}

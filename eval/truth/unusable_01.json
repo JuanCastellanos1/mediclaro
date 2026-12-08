@@ -1,0 +1,13 @@
+{
+  "kind": "unusable",
+  "tier": "good",
+  "boxes": [],
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [
+    {
+      "image_index": 0,
+      "reason": "not a medicine"
+    }
+  ]
+}

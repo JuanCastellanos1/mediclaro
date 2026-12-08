@@ -1,0 +1,46 @@
+{
+  "image": "rx_hand_08.jpg",
+  "kind": "rx_handwritten",
+  "tier": "good",
+  "difficulty": "hard",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "losartán",
+      "active_ingredient": null,
+      "strength": "100 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "1-0-1",
+      "duration": "permanente",
+      "instructions": null
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "atorvastatina",
+      "active_ingredient": null,
+      "strength": "20 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "antes de dormir",
+      "duration": "permanente",
+      "instructions": null
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "insulina glargina",
+      "active_ingredient": null,
+      "strength": "100 UI/mL",
+      "form": "inyección",
+      "dose": "18 unidades",
+      "frequency": "1 vez al día en la noche",
+      "duration": "permanente",
+      "instructions": "aplicar a la misma hora"
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=reeniebeanie__ReenieBeanie.ttf"
+}

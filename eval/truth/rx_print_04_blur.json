@@ -1,0 +1,58 @@
+{
+  "image": "rx_print_04_blur.jpg",
+  "kind": "rx_printed",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "Glucophage",
+      "active_ingredient": "metformina",
+      "strength": "850 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "c/12h",
+      "duration": "permanente",
+      "instructions": "con desayuno y cena"
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "insulina glargina",
+      "active_ingredient": null,
+      "strength": "100 UI/mL",
+      "form": "inyección",
+      "dose": "14 unidades",
+      "frequency": "antes de dormir",
+      "duration": "permanente",
+      "instructions": "vía subcutánea"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "amlodipino",
+      "active_ingredient": null,
+      "strength": "5 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "una vez al día",
+      "duration": "60 días",
+      "instructions": null
+    },
+    {
+      "line_no": 4,
+      "name_as_written": "ácido acetilsalicílico",
+      "active_ingredient": null,
+      "strength": "100 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "una vez al día",
+      "duration": "permanente",
+      "instructions": "después del almuerzo"
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=times.ttf; degraded: jpeg_reencode(q=20), gaussian_blur(r=3.8)",
+  "source_image": "rx_print_04.jpg"
+}

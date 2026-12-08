@@ -1,0 +1,23 @@
+{
+  "image": "box_01.jpg",
+  "kind": "box_clean",
+  "tier": "normal",
+  "difficulty": "normal",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "TRIMEBUTINA MALEATO",
+      "strength": "100 mg",
+      "form": "COMPRIMIDOS",
+      "units_per_box": "20 COMPRIMIDOS",
+      "registro_sanitario": null,
+      "lab": "ANDRÓMACO"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "Spanish (Chile). Blurry, purple colour cast, slightly angled. The product name printed is the generic 'TRIMEBUTINA MALEATO', so brand_name is null."
+}

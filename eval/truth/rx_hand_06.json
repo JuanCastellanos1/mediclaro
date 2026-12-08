@@ -1,0 +1,57 @@
+{
+  "image": "rx_hand_06.jpg",
+  "kind": "rx_handwritten",
+  "tier": "good",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "levotiroxina",
+      "active_ingredient": null,
+      "strength": "75 mcg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "en ayunas",
+      "duration": "permanente",
+      "instructions": "con agua solamente"
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "metformina",
+      "active_ingredient": null,
+      "strength": "500 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "tres veces al día",
+      "duration": "60 días",
+      "instructions": "con las comidas"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "amlodipino",
+      "active_ingredient": null,
+      "strength": "10 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "una vez al día",
+      "duration": "60 días",
+      "instructions": null
+    },
+    {
+      "line_no": 4,
+      "name_as_written": "ibuprofeno",
+      "active_ingredient": null,
+      "strength": "400 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "cada 8 horas si hay dolor",
+      "duration": "3 días",
+      "instructions": null
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=homemadeapple__HomemadeApple-Regular.ttf"
+}

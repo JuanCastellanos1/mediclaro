@@ -1,0 +1,24 @@
+{
+  "image": "box_02_blur.jpg",
+  "kind": "box_clean",
+  "tier": "blurred",
+  "difficulty": "normal",
+  "prescription_lines": [],
+  "prescription_image_index": null,
+  "unusable_images": [],
+  "boxes": [
+    {
+      "image_index": 0,
+      "brand_name": null,
+      "active_ingredient": "Metformin hydrochloride",
+      "strength": "500mg",
+      "form": "Film Coated Tablets",
+      "units_per_box": "84",
+      "registro_sanitario": null,
+      "lab": "ZANZA Healthcare"
+    }
+  ],
+  "expected_cum_expediente": null,
+  "notes": "English (UK generic). Generic name only, so brand_name null. Strength printed without space ('500mg').; degraded: crop(right,13.2%), rotate(deg=23.5)",
+  "source_image": "box_02.jpg"
+}

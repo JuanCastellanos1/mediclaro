@@ -1,0 +1,46 @@
+{
+  "image": "rx_hand_02.jpg",
+  "kind": "rx_handwritten",
+  "tier": "good",
+  "difficulty": "normal",
+  "prescription_image_index": 0,
+  "prescription_lines": [
+    {
+      "line_no": 1,
+      "name_as_written": "simvastatina",
+      "active_ingredient": null,
+      "strength": "20 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "antes de dormir",
+      "duration": "permanente",
+      "instructions": null
+    },
+    {
+      "line_no": 2,
+      "name_as_written": "claritromicina",
+      "active_ingredient": null,
+      "strength": "500 mg",
+      "form": "tableta",
+      "dose": "1 tableta",
+      "frequency": "c/12h",
+      "duration": "10 días",
+      "instructions": "con abundante agua"
+    },
+    {
+      "line_no": 3,
+      "name_as_written": "omeprazol",
+      "active_ingredient": null,
+      "strength": "20 mg",
+      "form": "cápsula",
+      "dose": "1 cápsula",
+      "frequency": "en ayunas",
+      "duration": "14 días",
+      "instructions": null
+    }
+  ],
+  "boxes": [],
+  "unusable_images": [],
+  "expected_cum_expediente": null,
+  "notes": "synthetic; font=homemadeapple__HomemadeApple-Regular.ttf"
+}

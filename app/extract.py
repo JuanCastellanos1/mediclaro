@@ -32,14 +32,16 @@ SYSTEM_PROMPT = (
     "Return only the structured result."
 )
 
-# Demo order (juan, 2026-12-08): 3.8 Flash when it answers (best reads; it often
-# returns 503 on the free tier), then 3.6 Flash, then 3.5 Flash Lite as the
-# workhorse (500 requests/day). "gemini-3.5-flash" is billed against the 3.6 Flash
-# quota, so it is not listed separately. Limits live in app/quota.MODEL_LIMITS.
-DEFAULT_MODEL = os.environ.get("MEDICLARO_MODEL", "gemini-3.8-flash")
+# Demo order (decided 2026-12-08 after the eval): 3.5 Flash Lite first. It is
+# the model the eval numbers in EVAL.md/README describe, it has 500 requests/day
+# and it answered reliably, while 3.8 Flash returned 503 on 6 of 7 eval reads.
+# Then 3.6 Flash and 3.8 Flash (20/day each) only if Flash Lite is overloaded.
+# "gemini-3.5-flash" is billed against the 3.6 Flash quota, so it is not listed
+# separately. Limits live in app/quota.MODEL_LIMITS.
+DEFAULT_MODEL = os.environ.get("MEDICLARO_MODEL", "gemini-3.5-flash-lite")
 FALLBACK_MODELS = [
     "gemini-3.6-flash",
-    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
     "gemini-3.1-flash-lite",
 ]  # gemini-2.5-flash is listed but returned 404 for this key on 2026-12-08
 

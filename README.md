@@ -62,7 +62,7 @@ the strength is held for confirmation instead of being scheduled silently.
 ## Evaluation
 
 Full report: [`EVAL.md`](EVAL.md). Held-out `test` split (20 images: 7 good, 4 normal, 9 blurred),
-`gemini-3.5-flash-lite`, free tier:
+`gemini-3.5-flash-lite`, free tier – the same model the app calls first:
 
 | Name | Strength | Frequency | Schedule correct (what the user sees) | Dangerous schedule errors | Mean latency |
 | --- | --- | --- | --- | --- | --- |
@@ -92,9 +92,11 @@ since every synthetic box is in the registry by construction.
 ## Stack
 
 FastAPI + Jinja2 (server-rendered, works without JavaScript) · SQLite · `google-genai` · Pillow ·
-rapidfuzz · `ics` · httpx · pytest (206 tests). Model chain: `gemini-3.8-flash` →
-`gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`, with a per-model quota tracker for
-the free tier (requests per minute and per day).
+rapidfuzz · `ics` · httpx · pytest. Model chain: `gemini-3.5-flash-lite` (the evaluated model, 500
+requests/day) → `gemini-3.6-flash` → `gemini-3.8-flash` → `gemini-3.1-flash-lite`, with a per-model quota
+tracker for the free tier (requests per minute and per day). The larger models are only a fallback: a
+planned 3.8 Flash comparison on the 9 blurred test images was dropped because 3.8 Flash answered "overloaded"
+(503) on 6 of 7 reads on 2026-12-08 ([`EVAL_blurred_test9.md`](EVAL_blurred_test9.md)), so no accuracy claim is made for it.
 
 ## Data and licenses
 

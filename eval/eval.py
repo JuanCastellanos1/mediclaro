@@ -736,6 +736,12 @@ def generate_report(
         "disappears). Extra predicted lines that schedule doses without a flag also count as dangerous."
     )
     lines.append(
+        "- **Models:** the app calls `gemini-3.5-flash-lite` first, so its numbers describe what the demo does. "
+        "A `gemini-3.8-flash` comparison on the 9 blurred test images was planned and dropped: on 2026-12-08 the "
+        "free tier answered 503 (overloaded) on 6 of 7 reads (see `EVAL_blurred_test9.md`). Other model rows are "
+        "partial runs and make no accuracy claim."
+    )
+    lines.append(
         "- **Prompt tuning vs. evaluation:** \"training\" means prompt tuning on the `dev` split only; Gemini is not fine-tuned. The `test` split is held out for reporting."
     )
     lines.append(

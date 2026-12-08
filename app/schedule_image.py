@@ -161,7 +161,7 @@ def _candidate_font_paths(role: Literal["display", "mono"]) -> list[str]:
         )
     else:
         paths.append("C:/Windows/Fonts/consola.ttf")
-        # Linux hosts (the Docker image installs Debian's fonts-ibm-plex, OFL).
+        # Linux hosts that have IBM Plex Mono; otherwise DejaVu Sans Mono below.
         system_fonts = Path("/usr/share/fonts")
         if system_fonts.is_dir():
             paths.extend(str(m) for m in sorted(system_fonts.rglob("IBMPlexMono-Regular.*")))

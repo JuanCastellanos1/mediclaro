@@ -107,7 +107,7 @@ planned 3.8 Flash comparison on the 9 blurred test images was dropped because 3.
 | openFDA drug labels | Interaction quotes, DailyMed links | US government open data (open.fda.gov terms) |
 | Box photos for the eval | Wikimedia Commons | Per file in `eval/SOURCES.csv` (CC BY-SA, CC BY, CC0, public domain) |
 | Prescriptions for the eval | Synthetic, fictional patients | Made for this project |
-| Fonts | Bricolage Grotesque, IBM Plex Mono (web, via Google Fonts); IBM Plex Mono and DejaVu Sans (schedule image) | SIL Open Font License 1.1 / DejaVu license |
+| Fonts | Bricolage Grotesque, IBM Plex Mono (web, via Google Fonts); Windows system fonts, or DejaVu Sans / Sans Mono on Linux (schedule image) | SIL Open Font License 1.1 / DejaVu license |
 
 **Code license:** MIT ([`LICENSE`](LICENSE)); it covers the code only. Data keep their own licenses.
 DDInter 2.0 is licensed for **non-commercial** use, so any commercial use of the interaction feature needs

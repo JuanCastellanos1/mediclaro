@@ -1,9 +1,10 @@
 # MediClaro demo image (Hugging Face Spaces, Docker SDK, or Render).
 FROM python:3.12-slim
 
-# OFL fonts for the schedule PNG on Linux: IBM Plex Mono and DejaVu Sans.
+# Fonts for the schedule PNG on Linux: DejaVu Sans / Sans Mono. fonts-dejavu-core is in
+# every Debian release; fonts-ibm-plex is not, and broke the Render build (apt exit 100).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-ibm-plex fonts-dejavu-core \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Spaces run the container as uid 1000; the app writes data/quota.json and data/cache.db.

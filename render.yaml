@@ -1,0 +1,10 @@
+# Render Blueprint: render.com > New > Blueprint > this repo.
+services:
+  - type: web
+    name: mediclaro
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false   # Render asks for the value when the Blueprint is applied; never committed.

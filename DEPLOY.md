@@ -3,7 +3,7 @@
 The image builds the registry database itself (`python -m scripts.load_data` downloads INVIMA CUM,
 the OTC list and DDInter 2.0 at build time), so no data file is committed or uploaded.
 
-## Hugging Face Spaces (Docker SDK, free CPU)
+## Hugging Face Spaces (Docker SDK; needs HF PRO since late 2026)
 
 1. Create a Space: SDK **Docker**, visibility public. `README.md` carries the Space metadata
    (`sdk: docker`, `app_port: 7860`).
@@ -12,10 +12,14 @@ the OTC list and DDInter 2.0 at build time), so no data file is committed or upl
    https://aistudio.google.com/apikey. Never commit it.
 4. Wait for the build (the data download takes a few minutes), then open the Space URL.
 
-## Render (alternative)
+## Render (used for the demo, free plan)
 
-New **Web Service** → this repo → runtime **Docker**. Add the environment variable `GEMINI_API_KEY`
-(secret). Render sets `PORT`; the image reads it.
+1. render.com → sign in with GitHub → **New → Blueprint** → pick this repository. `render.yaml` defines one
+   free Docker web service.
+2. When asked, enter `GEMINI_API_KEY` (it is stored by Render, not in the repo) → **Apply**.
+3. The first build downloads the data and takes several minutes. Render sets `PORT`; the image reads it.
+
+The free service sleeps after 15 idle minutes; the next visit wakes it in about a minute.
 
 ## Settings (environment variables)
 

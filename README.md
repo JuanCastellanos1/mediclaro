@@ -127,7 +127,10 @@ a different source. The Wikimedia Commons authors and licenses for each evaluati
 
 ## Run it
 
-Hosted demo: see [`DEPLOY.md`](DEPLOY.md) (Hugging Face Spaces, Docker). Locally:
+Hosted demo: runs on Render's free plan (see [`DEPLOY.md`](DEPLOY.md)). The free service sleeps after 15 minutes
+without visits, so the first page load after a pause can take about a minute; after that it is fast.
+
+Locally:
 
 ```powershell
 py -3.12 -m venv .venv

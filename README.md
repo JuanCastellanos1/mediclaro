@@ -12,7 +12,9 @@ uvicorn app.main:app --reload
 
 ## Credentials
 
-Provide `ANTHROPIC_API_KEY` in a `.env` file (which is gitignored) or authenticate via `ant auth login`.
+Provide a free Gemini API key (https://aistudio.google.com/apikey) as `GEMINI_API_KEY=...` in a `.env` file (gitignored).
+
+**Privacy:** MediClaro never stores your photos. It uses the Gemini API free tier, where Google may use submitted content to improve its products, so test only with synthetic prescriptions and your own medicine boxes, never real patient data.
 
 ## Disclaimer
 

@@ -578,3 +578,12 @@ def test_calendario_ics_returns_text_calendar():
     assert response.headers["content-type"].startswith("text/calendar")
     assert 'filename="mediclaro.ics"' in response.headers["content-disposition"]
     assert "BEGIN:VEVENT" in response.text
+
+
+def test_horario_png_rejects_too_many_lines():
+    data = _sample_extraction_dict()
+    first = data["prescription_lines"][0]
+    data["prescription_lines"] = [dict(first, line_no=i + 1) for i in range(31)]
+    confirmed_json = ExtractionResult.model_validate(data).model_dump_json()
+    resp = client.post("/horario.png", data={"confirmed_json": confirmed_json, "size": "phone"})
+    assert resp.status_code == 400

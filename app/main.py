@@ -29,6 +29,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 MAX_IMAGES = 10
 MAX_TOTAL_BYTES = 60 * 1024 * 1024
 MAX_EXTRACTION_JSON_CHARS = 200_000
+MAX_CONFIRMED_LINES = 30
+MAX_CONFIRMED_BOXES = 12
 _READ_CHUNK_SIZE = 65536
 _INTERACTION_DEADLINE_S = 12.0
 
@@ -91,9 +93,17 @@ def _parse_extraction_json(raw: Any) -> ExtractionResult | None:
     ):
         return None
     try:
-        return ExtractionResult.model_validate_json(raw)
+        parsed = ExtractionResult.model_validate_json(raw)
     except (ValueError, ValidationError):
         return None
+    # The JSON round-trips through the browser, so bound what it can make the
+    # server do (the schedule PNG grows with the number of lines).
+    if (
+        len(parsed.prescription_lines) > MAX_CONFIRMED_LINES
+        or len(parsed.boxes) > MAX_CONFIRMED_BOXES
+    ):
+        return None
+    return parsed
 
 
 def _error_response(

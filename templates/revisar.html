@@ -1,0 +1,180 @@
+{% from "_macros.html" import med_glyph %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revisar su fórmula — MediClaro</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/revisar.js" defer></script>
+</head>
+<body>
+  <div class="page page--review">
+    <header class="site-header">
+      <h1>Revisar su fórmula</h1>
+      <p class="review-lead">Confirme lo que marcamos en amarillo. Nada se programa sin su confirmación.</p>
+      {% if model_used or elapsed_s is not none %}
+      <p class="run-meta">
+        {% if model_used %}{{ model_used }}{% endif %}
+        {% if model_used and elapsed_s is not none %} · {% endif %}
+        {% if elapsed_s is not none %}{{ "%.1f"|format(elapsed_s) }} s{% endif %}
+      </p>
+      {% endif %}
+    </header>
+
+    <main class="review-main">
+      {% if alert_message %}
+      <div class="error-box" role="alert">
+        <p>{{ alert_message }}</p>
+      </div>
+      {% endif %}
+
+      <form class="review-form" id="review-form" method="post" action="/confirmar">
+        <input type="hidden" name="extraction_json" value="{{ extraction_json }}">
+        <input type="hidden" name="model_used" value="{{ model_used or '' }}">
+        <input type="hidden" name="elapsed_s" value="{{ elapsed_s if elapsed_s is not none else '' }}">
+
+        {% if entries %}
+        <ol class="formula-list">
+          {% for entry in entries %}
+          <li class="formula-entry">
+            <div class="formula-header">
+              <div class="formula-title-group">
+                <span class="formula-lineno mono">{{ "%02d"|format(entry.line_no) }}</span>
+                {{ med_glyph(entry.glyph_index, 30) }}
+                <h2 class="formula-name">
+                  {% if entry.name_needs_review %}
+                  <mark class="highlighter-swipe">{{ entry.med_label }}</mark>
+                  {% else %}
+                  {{ entry.med_label }}
+                  {% endif %}
+                </h2>
+              </div>
+              <div class="formula-stamp-wrap">
+                {% if entry.verified %}
+                <span class="stamp stamp--verified">VERIFICADO INVIMA</span>
+                {% else %}
+                <span class="stamp stamp--unverified">NO VERIFICADO</span>
+                {% endif %}
+              </div>
+            </div>
+
+            {% if entry.other_flags %}
+            <ul class="flag-list formula-flags">
+              {% for flag in entry.other_flags %}
+              <li class="flag flag--warn">
+                <span class="flag-marker" aria-hidden="true">[!]</span>
+                {{ flag_labels.get(flag, flag) }}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+
+            <dl class="field-rows">
+              {% for field in entry.fields %}
+              <div class="field-row{% if field.needs_review %} field-row--review{% endif %}">
+                {% if field.needs_review %}
+                <dt class="field-label">
+                  <label for="f-{{ entry.line_no }}-{{ field.name }}">
+                    <mark class="highlighter-swipe">{{ field.label }}</mark><span class="visually-hidden"> de {{ entry.med_label }}</span>
+                  </label>
+                </dt>
+                <dd class="field-body">
+                  <p class="field-reason" id="reason-{{ entry.line_no }}-{{ field.name }}">
+                    <span class="flag-marker" aria-hidden="true">AVISO:</span> {{ field.reason_text }}
+                  </p>
+                  <input
+                    class="ballpoint-input mono"
+                    id="f-{{ entry.line_no }}-{{ field.name }}"
+                    name="f-{{ entry.line_no }}-{{ field.name }}"
+                    type="text"
+                    maxlength="120"
+                    value="{{ field.input_value }}"
+                    aria-describedby="reason-{{ entry.line_no }}-{{ field.name }}"
+                    data-review-input="ok-{{ entry.line_no }}-{{ field.name }}"
+                  >
+                  <label class="confirm-check" for="ok-{{ entry.line_no }}-{{ field.name }}">
+                    <input
+                      class="confirm-checkbox"
+                      id="ok-{{ entry.line_no }}-{{ field.name }}"
+                      name="ok-{{ entry.line_no }}-{{ field.name }}"
+                      type="checkbox"
+                      value="1"
+                      data-required-check="1"
+                      {% if field.checked %}checked{% endif %}
+                    >
+                    <span>Está correcto<span class="visually-hidden">: {{ field.label }} de {{ entry.med_label }}</span></span>
+                  </label>
+                </dd>
+                {% else %}
+                <dt class="field-label">{{ field.label }}</dt>
+                <dd class="field-body field-value mono">{{ field.value if field.value else "—" }}</dd>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </dl>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <p class="empty-formula">No se encontraron líneas de medicamentos en las imágenes.</p>
+        {% endif %}
+
+        {% if extra_boxes %}
+        <section class="results-section extra-boxes-review" aria-labelledby="heading-extra-boxes">
+          <h2 id="heading-extra-boxes">Cajas sin fórmula</h2>
+          <ul class="extra-boxes-list">
+            {% for box_res in extra_boxes %}
+            <li class="extra-box-item">
+              <div class="extra-box-title">
+                <strong>
+                  {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or ("Caja " ~ (box_res.box.image_index + 1)) }}
+                </strong>
+                {% if box_res.box.strength.value %}
+                <span class="mono">{{ box_res.box.strength.value }}</span>
+                {% endif %}
+              </div>
+              <ul class="flag-list">
+                {% if box_res.cum is not none %}
+                <li class="flag flag--ok">VERIFICADO INVIMA</li>
+                {% else %}
+                <li class="flag flag--warn"><span class="flag-marker" aria-hidden="true">[!]</span> NO VERIFICADO</li>
+                {% endif %}
+                {% for flag in box_res.flags %}
+                {% if flag != "NOT_VERIFIED" %}
+                <li class="flag flag--warn">
+                  <span class="flag-marker" aria-hidden="true">[!]</span>
+                  {{ flag_labels.get(flag, flag) }}
+                </li>
+                {% endif %}
+                {% endfor %}
+              </ul>
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
+        <div class="review-bar">
+          <p id="pending" class="review-pending mono" aria-live="polite">
+            {% if pending_count > 0 %}Faltan {{ pending_count }} por revisar{% else %}Todo revisado{% endif %}
+          </p>
+          <button
+            class="submit-button review-submit"
+            id="review-submit"
+            type="submit"
+            aria-describedby="pending"
+          >
+            Continuar
+          </button>
+        </div>
+      </form>
+    </main>
+
+    <footer class="site-footer site-footer--split">
+      <p>Información, no consejo médico.</p>
+      <p><a class="action-link" href="/">Nueva fórmula</a></p>
+    </footer>
+  </div>
+</body>
+</html>

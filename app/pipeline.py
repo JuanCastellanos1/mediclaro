@@ -70,6 +70,29 @@ def prepare_image(data: bytes, filename: str) -> ImageInput:
     return ImageInput(data=out.getvalue(), mime_type="image/jpeg")
 
 
+def finish(
+    extraction: ExtractionResult,
+    conn: sqlite3.Connection,
+    model_used: str | None,
+    elapsed_s: float | None,
+    wake: time = DEFAULT_WAKE,
+) -> RunResult:
+    """Run CUM reconciliation and daily schedule construction on an ExtractionResult."""
+    reconciliation = reconcile(conn, extraction)
+    schedule = build_schedule(
+        [line_res.line for line_res in reconciliation.lines],
+        wake=wake,
+    )
+    return RunResult(
+        extraction=extraction,
+        reconciliation=reconciliation,
+        schedule=schedule,
+        model_used=model_used,
+        elapsed_s=elapsed_s,
+        error_message=None,
+    )
+
+
 def run(
     images: list[ImageInput],
     conn: sqlite3.Connection,
@@ -91,20 +114,9 @@ def run(
             error_message=err.user_message,
         )
 
-    reconciliation = reconcile(conn, extraction)
-    schedule = build_schedule(
-        [line_res.line for line_res in reconciliation.lines],
-        wake=wake,
-    )
-    elapsed_s = round(time_mod.perf_counter() - started, 2)
-    return RunResult(
-        extraction=extraction,
-        reconciliation=reconciliation,
-        schedule=schedule,
-        model_used=model_used,
-        elapsed_s=elapsed_s,
-        error_message=None,
-    )
+    result = finish(extraction, conn, model_used, None, wake=wake)
+    result.elapsed_s = round(time_mod.perf_counter() - started, 2)
+    return result
 
 
 def lines_to_json(lines: list[PrescriptionLine]) -> str:

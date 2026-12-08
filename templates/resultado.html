@@ -1,14 +1,4 @@
-{% macro render_field(fv) -%}
-  {%- if fv.unreadable -%}
-    <mark class="needs-check">ilegible<span class="visually-hidden"> (revisar)</span></mark>
-  {%- elif fv.confidence == "low" -%}
-    <mark class="needs-check">{{ fv.value if fv.value else "ilegible" }}<span class="visually-hidden"> (revisar)</span></mark>
-  {%- elif fv.value -%}
-    {{ fv.value }}
-  {%- else -%}
-    —
-  {%- endif -%}
-{%- endmacro %}
+{% from "_macros.html" import med_glyph %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -39,46 +29,55 @@
         </p>
       </section>
       {% else %}
-      <section class="results-section" aria-labelledby="heading-revisar">
-        <h2 id="heading-revisar">Revisar</h2>
+      <section class="results-section" aria-labelledby="heading-confirmada">
+        <h2 id="heading-confirmada">Su fórmula confirmada</h2>
         {% if result.reconciliation and result.reconciliation.lines %}
-        <table class="review-table">
-          <thead>
-            <tr>
-              <th scope="col">Línea</th>
-              <th scope="col">Medicamento</th>
-              <th scope="col">Concentración</th>
-              <th scope="col">Dosis</th>
-              <th scope="col">Frecuencia</th>
-              <th scope="col">Duración</th>
-              <th scope="col">Indicaciones</th>
-              <th scope="col">Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for lr in result.reconciliation.lines %}
-            <tr>
-              <td class="mono" data-label="Línea">{{ lr.line.line_no }}</td>
-              <td data-label="Medicamento"><strong>{{ render_field(lr.line.name_as_written) }}</strong></td>
-              <td class="mono" data-label="Concentración">{{ render_field(lr.line.strength) }}</td>
-              <td class="mono" data-label="Dosis">{{ render_field(lr.line.dose) }}</td>
-              <td data-label="Frecuencia">{{ render_field(lr.line.frequency) }}</td>
-              <td data-label="Duración">{{ render_field(lr.line.duration) }}</td>
-              <td data-label="Indicaciones">{{ render_field(lr.line.instructions) }}</td>
-              <td data-label="Estado">
-                <ul class="flag-list">
-                  {% if lr.cum is not none %}
-                  <li class="flag flag--ok">Verificado INVIMA</li>
-                  {% endif %}
-                  {% for flag in lr.flags %}
-                  <li class="flag flag--warn">{{ flag_labels.get(flag, flag) }}</li>
-                  {% endfor %}
-                </ul>
-              </td>
-            </tr>
+        <ul class="confirmed-list">
+          {% for lr in result.reconciliation.lines %}
+          {% set line = lr.line %}
+          {% set med_name = line.name_as_written.value or line.active_ingredient.value or ("Línea " ~ line.line_no) %}
+          <li class="confirmed-item">
+            <div class="confirmed-header">
+              <div class="confirmed-title">
+                {{ med_glyph(line_index_map.get(line.line_no, loop.index0), 24) }}
+                <strong class="confirmed-name">{{ med_name }}</strong>
+              </div>
+              {% if lr.cum is not none %}
+              <span class="stamp stamp--verified stamp--compact">VERIFICADO INVIMA</span>
+              {% else %}
+              <span class="stamp stamp--unverified stamp--compact">NO VERIFICADO</span>
+              {% endif %}
+            </div>
+            <p class="confirmed-meta mono">
+              {% if line.strength.value %}{{ line.strength.value }}{% endif %}
+              {% if line.strength.value and (line.dose.value or line.frequency.value) %} · {% endif %}
+              {% if line.dose.value %}{{ line.dose.value }}{% endif %}
+              {% if line.dose.value and line.frequency.value %} · {% endif %}
+              {% if line.frequency.value %}{{ line.frequency.value }}{% endif %}
+              {% if line.duration.value %} · {{ line.duration.value }}{% endif %}
+            </p>
+            {% if line.instructions.value %}
+            <p class="confirmed-instructions">{{ line.instructions.value }}</p>
+            {% endif %}
+            {% set extra_flags = [] %}
+            {% for flag in lr.flags %}
+              {% if flag != "NOT_VERIFIED" and flag != "NEEDS_REVIEW" %}
+                {% set _ = extra_flags.append(flag) %}
+              {% endif %}
             {% endfor %}
-          </tbody>
-        </table>
+            {% if extra_flags %}
+            <ul class="flag-list">
+              {% for flag in extra_flags %}
+              <li class="flag flag--warn">
+                <span class="flag-marker" aria-hidden="true">[!]</span>
+                {{ flag_labels.get(flag, flag) }}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
         {% else %}
         <p>No se encontraron líneas de medicamentos en las imágenes.</p>
         {% endif %}
@@ -100,7 +99,7 @@
             </div>
             <ul class="flag-list">
               {% if box_res.cum is not none %}
-              <li class="flag flag--ok">Verificado INVIMA</li>
+              <li class="flag flag--ok">VERIFICADO INVIMA</li>
               {% endif %}
               {% for flag in box_res.flags %}
               <li class="flag flag--warn">{{ flag_labels.get(flag, flag) }}</li>
@@ -122,6 +121,7 @@
             <ul class="dose-list">
               {% for dose in slot.doses %}
               <li class="dose-item">
+                {{ med_glyph(line_index_map.get(dose.line_no, 0), 22) }}
                 <span class="dose-time">{{ dose.time_str }}</span>
                 <span class="dose-name">{{ dose.name }}</span>
                 {% if dose.dose_text %}
@@ -146,6 +146,7 @@
           <ul class="dose-list">
             {% for item in prn_items %}
             <li class="dose-item">
+              {{ med_glyph(line_index_map.get(item.line_no, 0), 22) }}
               <span class="dose-name">{{ item.name }}</span>
               {% if item.tags %}
               <span class="dose-tags">({{ item.tags | join(", ") }})</span>

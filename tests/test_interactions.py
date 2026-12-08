@@ -19,6 +19,7 @@ from app.schemas import BoxReading, FieldValue, PrescriptionLine
 @pytest.fixture
 def conn() -> Iterator[sqlite3.Connection]:
     with closing(sqlite3.connect(":memory:")) as conn:
+        conn.row_factory = sqlite3.Row
         conn.executescript(
             """
             CREATE TABLE ddinter_drug (
@@ -77,17 +78,41 @@ def test_medicines_from_uses_cum_ingredient_and_includes_only_extra_boxes():
     brand = FieldValue(value="Nombre en la fórmula", confidence="high", unreadable=False)
     active = FieldValue(value="Ibuprofeno", confidence="high", unreadable=False)
     line = PrescriptionLine(
-        line_no=1, name_as_written=brand, active_ingredient=blank, strength=blank,
-        form=blank, dose=blank, frequency=blank, duration=blank, instructions=blank,
+        line_no=1,
+        name_as_written=brand,
+        active_ingredient=blank,
+        strength=blank,
+        form=blank,
+        dose=blank,
+        frequency=blank,
+        duration=blank,
+        instructions=blank,
     )
     paired_box = BoxReading(
-        image_index=1, brand_name=brand, active_ingredient=blank, strength=blank,
-        form=blank, units_per_box=blank, registro_sanitario=blank, lab=blank,
+        image_index=1,
+        brand_name=brand,
+        active_ingredient=blank,
+        strength=blank,
+        form=blank,
+        units_per_box=blank,
+        registro_sanitario=blank,
+        lab=blank,
     )
     extra_box = paired_box.model_copy(
         update={"image_index": 2, "brand_name": blank, "active_ingredient": active}
     )
-    cum = CumMatch("1", "1", "Marca", "WARFARINA", None, "Registro", "Activo", "", "registro", 100.0)
+    cum = CumMatch(
+        expediente="1",
+        consecutivocum="1",
+        producto="Marca",
+        principioactivo="WARFARINA",
+        strength=None,
+        registrosanitario="Registro",
+        estadocum="Activo",
+        atc="",
+        method="registro",
+        score=100.0,
+    )
     extra = BoxResult(extra_box, None, ["EXTRA_BOX"])
     reconciliation = Reconciliation(
         lines=[LineResult(line, paired_box, cum, [], "warfarina")],

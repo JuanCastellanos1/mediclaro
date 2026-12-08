@@ -1,4 +1,5 @@
 import io
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -144,9 +145,110 @@ def test_analizar_with_png_returns_200_and_pastillero(tmp_path, monkeypatch):
         files={"formula": ("formula.png", _small_png_bytes(), "image/png")},
     )
     assert response.status_code == 200
-    assert "Pastillero" in response.text
-    assert "Verificado INVIMA" in response.text
+    assert "Revisar su fórmula" in response.text
     assert "Losartán 50 mg" in response.text
+    assert (
+        "Faltan 0 por revisar" in response.text
+        or "Todo revisado" in response.text
+    )
+
+
+def test_analizar_low_confidence_frequency_shows_pending_one(tmp_path, monkeypatch):
+    db_file = _make_tmp_cum_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    data = _sample_extraction_dict()
+    data["prescription_lines"][0]["frequency"] = _fv("c/12?", confidence="low")
+    expected = ExtractionResult.model_validate(data)
+    monkeypatch.setattr(
+        app_pipeline,
+        "extract",
+        lambda images: (expected, "gemini-fake-flash"),
+    )
+
+    response = client.post(
+        "/analizar",
+        files={"formula": ("formula.png", _small_png_bytes(), "image/png")},
+    )
+    assert response.status_code == 200
+    assert "Revisar su fórmula" in response.text
+    assert "Faltan 1 por revisar" in response.text
+
+
+def test_confirmar_without_checkbox_returns_400_and_pending_alert(
+    tmp_path, monkeypatch
+):
+    db_file = _make_tmp_cum_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    data = _sample_extraction_dict()
+    data["prescription_lines"][0]["frequency"] = _fv("c/12?", confidence="low")
+    extraction = ExtractionResult.model_validate(data)
+    extraction_json = json.dumps(
+        extraction.model_dump(mode="json"), ensure_ascii=False
+    )
+
+    response = client.post(
+        "/confirmar",
+        data={
+            "extraction_json": extraction_json,
+            "model_used": "gemini-fake-flash",
+            "elapsed_s": "1.2",
+            "f-1-frequency": "cada 12 horas",
+        },
+    )
+    assert response.status_code == 400
+    assert "Faltan 1 por revisar" in response.text
+    assert "cada 12 horas" in response.text
+
+
+def test_confirmar_with_edit_and_checkbox_returns_200_and_pastillero(
+    tmp_path, monkeypatch
+):
+    db_file = _make_tmp_cum_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    data = _sample_extraction_dict()
+    data["prescription_lines"][0]["frequency"] = _fv("c/12?", confidence="low")
+    extraction = ExtractionResult.model_validate(data)
+    extraction_json = json.dumps(
+        extraction.model_dump(mode="json"), ensure_ascii=False
+    )
+
+    response = client.post(
+        "/confirmar",
+        data={
+            "extraction_json": extraction_json,
+            "model_used": "gemini-fake-flash",
+            "elapsed_s": "1.2",
+            "f-1-frequency": "cada 12 horas",
+            "ok-1-frequency": "1",
+        },
+    )
+    assert response.status_code == 200
+    assert "Pastillero de hoy" in response.text
+    assert "08:00" in response.text
+    assert "20:00" in response.text
+    assert "VERIFICADO INVIMA" in response.text
+
+
+def test_confirmar_rejects_oversized_or_invalid_extraction_json():
+    bad_json_resp = client.post(
+        "/confirmar",
+        data={"extraction_json": "{not valid json"},
+    )
+    assert bad_json_resp.status_code == 400
+    assert "No se pudieron leer los datos de la fórmula." in bad_json_resp.text
+
+    oversized_resp = client.post(
+        "/confirmar",
+        data={"extraction_json": "x" * 200_001},
+    )
+    assert oversized_resp.status_code == 400
+    assert "No se pudieron leer los datos de la fórmula." in oversized_resp.text
 
 
 def test_calendario_ics_returns_text_calendar():

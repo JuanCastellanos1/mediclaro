@@ -15,35 +15,115 @@
     <main class="inicio">
       <p class="lead">Toma una foto de la fórmula y de las cajas</p>
 
-      <div class="capture-actions">
-        <label class="capture-button capture-button--primary">
-          <span>Foto de la fórmula</span>
-          <input
-            class="visually-hidden"
-            type="file"
-            name="prescription"
-            accept="image/*"
-            capture="environment"
-          >
-        </label>
-
-        <label class="capture-button">
-          <span>Fotos de las cajas</span>
-          <input
-            class="visually-hidden"
-            type="file"
-            name="boxes"
-            accept="image/*"
-            capture="environment"
-            multiple
-          >
-        </label>
+      {% if error_message %}
+      <div class="error-box" role="alert">
+        <p>{{ error_message }}</p>
       </div>
+      {% endif %}
+
+      <form
+        class="upload-form"
+        id="upload-form"
+        method="post"
+        action="/analizar"
+        enctype="multipart/form-data"
+      >
+        <div class="capture-actions">
+          <div class="capture-field">
+            <label class="capture-button capture-button--primary">
+              <span>Foto de la fórmula</span>
+              <input
+                class="visually-hidden"
+                id="input-formula"
+                type="file"
+                name="formula"
+                accept="image/*"
+                capture="environment"
+              >
+            </label>
+            <p class="file-feedback" id="formula-feedback" aria-live="polite"></p>
+          </div>
+
+          <div class="capture-field">
+            <label class="capture-button">
+              <span>Fotos de las cajas</span>
+              <input
+                class="visually-hidden"
+                id="input-cajas"
+                type="file"
+                name="cajas"
+                accept="image/*"
+                capture="environment"
+                multiple
+              >
+            </label>
+            <p class="file-feedback" id="cajas-feedback" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <button class="submit-button" id="submit-button" type="submit">
+          Leer fórmula
+        </button>
+
+        <p class="status-message" id="form-status" aria-live="polite"></p>
+      </form>
+
+      <aside class="paper-strip" aria-label="Privacidad de sus fotos">
+        <p>Sus fotos se leen para organizar sus medicamentos y no se guardan.</p>
+      </aside>
     </main>
 
     <footer class="site-footer">
       <p>Información, no consejo médico.</p>
     </footer>
   </div>
+
+  <script>
+    (function () {
+      var formulaInput = document.getElementById("input-formula");
+      var cajasInput = document.getElementById("input-cajas");
+      var formulaFeedback = document.getElementById("formula-feedback");
+      var cajasFeedback = document.getElementById("cajas-feedback");
+      var form = document.getElementById("upload-form");
+      var submitButton = document.getElementById("submit-button");
+      var statusEl = document.getElementById("form-status");
+
+      if (formulaInput && formulaFeedback) {
+        formulaInput.addEventListener("change", function () {
+          if (formulaInput.files && formulaInput.files.length > 0) {
+            formulaFeedback.textContent = "Seleccionada: " + formulaInput.files[0].name;
+          } else {
+            formulaFeedback.textContent = "";
+          }
+        });
+      }
+
+      if (cajasInput && cajasFeedback) {
+        cajasInput.addEventListener("change", function () {
+          var files = cajasInput.files;
+          if (!files || files.length === 0) {
+            cajasFeedback.textContent = "";
+            return;
+          }
+          var names = [];
+          for (var i = 0; i < files.length; i++) {
+            names.push(files[i].name);
+          }
+          cajasFeedback.textContent =
+            files.length === 1
+              ? "1 caja: " + names[0]
+              : files.length + " cajas: " + names.join(", ");
+        });
+      }
+
+      if (form && submitButton && statusEl) {
+        form.addEventListener("submit", function () {
+          submitButton.disabled = true;
+          statusEl.textContent =
+            "Leyendo su fórmula… puede tardar hasta un minuto.";
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

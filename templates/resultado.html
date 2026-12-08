@@ -1,0 +1,183 @@
+{% macro render_field(fv) -%}
+  {%- if fv.unreadable -%}
+    <mark class="needs-check">ilegible<span class="visually-hidden"> (revisar)</span></mark>
+  {%- elif fv.confidence == "low" -%}
+    <mark class="needs-check">{{ fv.value if fv.value else "ilegible" }}<span class="visually-hidden"> (revisar)</span></mark>
+  {%- elif fv.value -%}
+    {{ fv.value }}
+  {%- else -%}
+    —
+  {%- endif -%}
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Su fórmula — MediClaro</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="page page--results">
+    <header class="site-header">
+      <h1>Su fórmula</h1>
+      {% if result.model_used or result.elapsed_s is not none %}
+      <p class="run-meta">
+        {% if result.model_used %}{{ result.model_used }}{% endif %}
+        {% if result.model_used and result.elapsed_s is not none %} · {% endif %}
+        {% if result.elapsed_s is not none %}{{ "%.1f"|format(result.elapsed_s) }} s{% endif %}
+      </p>
+      {% endif %}
+    </header>
+
+    <main class="results-main">
+      {% if result.error_message %}
+      <section class="error-box" role="alert">
+        <p>{{ result.error_message }}</p>
+        <p class="error-actions">
+          <a class="action-link" href="/">Volver</a>
+        </p>
+      </section>
+      {% else %}
+      <section class="results-section" aria-labelledby="heading-revisar">
+        <h2 id="heading-revisar">Revisar</h2>
+        {% if result.reconciliation and result.reconciliation.lines %}
+        <table class="review-table">
+          <thead>
+            <tr>
+              <th scope="col">Línea</th>
+              <th scope="col">Medicamento</th>
+              <th scope="col">Concentración</th>
+              <th scope="col">Dosis</th>
+              <th scope="col">Frecuencia</th>
+              <th scope="col">Duración</th>
+              <th scope="col">Indicaciones</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lr in result.reconciliation.lines %}
+            <tr>
+              <td class="mono" data-label="Línea">{{ lr.line.line_no }}</td>
+              <td data-label="Medicamento"><strong>{{ render_field(lr.line.name_as_written) }}</strong></td>
+              <td class="mono" data-label="Concentración">{{ render_field(lr.line.strength) }}</td>
+              <td class="mono" data-label="Dosis">{{ render_field(lr.line.dose) }}</td>
+              <td data-label="Frecuencia">{{ render_field(lr.line.frequency) }}</td>
+              <td data-label="Duración">{{ render_field(lr.line.duration) }}</td>
+              <td data-label="Indicaciones">{{ render_field(lr.line.instructions) }}</td>
+              <td data-label="Estado">
+                <ul class="flag-list">
+                  {% if lr.cum is not none %}
+                  <li class="flag flag--ok">Verificado INVIMA</li>
+                  {% endif %}
+                  {% for flag in lr.flags %}
+                  <li class="flag flag--warn">{{ flag_labels.get(flag, flag) }}</li>
+                  {% endfor %}
+                </ul>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p>No se encontraron líneas de medicamentos en las imágenes.</p>
+        {% endif %}
+      </section>
+
+      {% if result.reconciliation and result.reconciliation.extra_boxes %}
+      <section class="results-section" aria-labelledby="heading-extra-boxes">
+        <h2 id="heading-extra-boxes">Cajas adicionales</h2>
+        <ul class="extra-boxes-list">
+          {% for box_res in result.reconciliation.extra_boxes %}
+          <li class="extra-box-item">
+            <div class="extra-box-title">
+              <strong>
+                {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or ("Caja " ~ (box_res.box.image_index + 1)) }}
+              </strong>
+              {% if box_res.box.strength.value %}
+              <span class="mono">{{ box_res.box.strength.value }}</span>
+              {% endif %}
+            </div>
+            <ul class="flag-list">
+              {% if box_res.cum is not none %}
+              <li class="flag flag--ok">Verificado INVIMA</li>
+              {% endif %}
+              {% for flag in box_res.flags %}
+              <li class="flag flag--warn">{{ flag_labels.get(flag, flag) }}</li>
+              {% endfor %}
+            </ul>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      <section class="results-section" aria-labelledby="heading-pastillero">
+        <h2 id="heading-pastillero">Pastillero de hoy</h2>
+        <div class="pastillero">
+          {% for slot in slots %}
+          <section class="slot-section" aria-labelledby="slot-{{ slot.key }}">
+            <h3 id="slot-{{ slot.key }}">{{ slot.label }}</h3>
+            {% if slot.doses %}
+            <ul class="dose-list">
+              {% for dose in slot.doses %}
+              <li class="dose-item">
+                <span class="dose-time">{{ dose.time_str }}</span>
+                <span class="dose-name">{{ dose.name }}</span>
+                {% if dose.dose_text %}
+                <span class="dose-amount">{{ dose.dose_text }}</span>
+                {% endif %}
+                {% if dose.tags %}
+                <span class="dose-tags">({{ dose.tags | join(", ") }})</span>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="slot-empty">Sin tomas.</p>
+            {% endif %}
+          </section>
+          {% endfor %}
+        </div>
+
+        {% if prn_items %}
+        <section class="prn-section" aria-labelledby="heading-prn">
+          <h3 id="heading-prn">Solo si lo necesita</h3>
+          <ul class="dose-list">
+            {% for item in prn_items %}
+            <li class="dose-item">
+              <span class="dose-name">{{ item.name }}</span>
+              {% if item.tags %}
+              <span class="dose-tags">({{ item.tags | join(", ") }})</span>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
+        {% if unscheduled_review_names %}
+        <p class="review-note">
+          Estos medicamentos no se programaron hasta que usted confirme los datos: {{ unscheduled_review_names | join(", ") }}.
+        </p>
+        {% endif %}
+
+        {% if lines_json %}
+        <form class="calendar-form" method="post" action="/calendario.ics">
+          <input type="hidden" name="lines_json" value="{{ lines_json }}">
+          <button class="submit-button" type="submit">
+            Agregar al calendario (.ics)
+          </button>
+        </form>
+        {% endif %}
+      </section>
+      {% endif %}
+    </main>
+
+    <footer class="site-footer site-footer--split">
+      <p>Información, no consejo médico.</p>
+      <p><a class="action-link" href="/">Nueva fórmula</a></p>
+    </footer>
+  </div>
+</body>
+</html>

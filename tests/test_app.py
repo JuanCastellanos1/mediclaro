@@ -1,9 +1,16 @@
+import io
+from pathlib import Path
+
 from fastapi.testclient import TestClient
+from PIL import Image
 from pydantic import ValidationError
 import pytest
 
+from app import db as app_db
+from app import pipeline as app_pipeline
 from app.main import app
 from app.schemas import ExtractionResult, FieldValue
+from scripts.load_data import load_cum_rows
 
 client = TestClient(app)
 
@@ -48,6 +55,37 @@ def _sample_extraction_dict() -> dict:
     }
 
 
+def _small_png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(244, 241, 234)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _make_tmp_cum_db(tmp_path: Path) -> Path:
+    db_file = tmp_path / "mediclaro_test.db"
+    conn = app_db.connect(db_file)
+    try:
+        load_cum_rows(
+            conn,
+            [
+                {
+                    "expediente": "19900001",
+                    "consecutivocum": "1",
+                    "producto": "LOSARTAN MK 50 MG TABLETAS",
+                    "principioactivo": "LOSARTAN POTASICO",
+                    "cantidad": "50",
+                    "unidadmedida": "mg",
+                    "registrosanitario": "INVIMA 2019M-0012345",
+                    "estadocum": "Activo",
+                    "atc": "C09CA01",
+                }
+            ],
+        )
+    finally:
+        conn.close()
+    return db_file
+
+
 def test_index_returns_200_and_contains_prompt():
     response = client.get("/")
     assert response.status_code == 200
@@ -81,3 +119,42 @@ def test_extraction_result_missing_required_field_raises():
     del data["unusable_images"]
     with pytest.raises(ValidationError):
         ExtractionResult.model_validate(data)
+
+
+def test_analizar_with_no_files_returns_400():
+    response = client.post("/analizar")
+    assert response.status_code == 400
+    assert "Seleccione al menos una foto" in response.text
+
+
+def test_analizar_with_png_returns_200_and_pastillero(tmp_path, monkeypatch):
+    db_file = _make_tmp_cum_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    expected = ExtractionResult.model_validate(_sample_extraction_dict())
+    monkeypatch.setattr(
+        app_pipeline,
+        "extract",
+        lambda images: (expected, "gemini-fake-flash"),
+    )
+
+    response = client.post(
+        "/analizar",
+        files={"formula": ("formula.png", _small_png_bytes(), "image/png")},
+    )
+    assert response.status_code == 200
+    assert "Pastillero" in response.text
+    assert "Verificado INVIMA" in response.text
+    assert "Losartán 50 mg" in response.text
+
+
+def test_calendario_ics_returns_text_calendar():
+    result = ExtractionResult.model_validate(_sample_extraction_dict())
+    lines_json = app_pipeline.lines_to_json(result.prescription_lines)
+
+    response = client.post("/calendario.ics", data={"lines_json": lines_json})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/calendar")
+    assert 'filename="mediclaro.ics"' in response.headers["content-disposition"]
+    assert "BEGIN:VEVENT" in response.text

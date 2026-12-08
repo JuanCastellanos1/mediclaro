@@ -196,6 +196,23 @@ def _candidate_font_paths(role: Literal["display", "mono"]) -> list[str]:
     return paths
 
 
+def _set_weight(font: ImageFont.FreeTypeFont, weight: int) -> None:
+    """Pick a weight on a variable font (Bricolage Grotesque ships as one)."""
+    try:
+        axes = font.get_variation_axes()
+        values = []
+        for axis in axes:
+            name = axis.get("name")
+            name = name.decode() if isinstance(name, bytes) else str(name)
+            if name.lower() == "weight":
+                values.append(max(axis["minimum"], min(axis["maximum"], weight)))
+            else:
+                values.append(axis.get("default", axis["minimum"]))
+        font.set_variation_by_axes(values)
+    except (OSError, AttributeError, KeyError):
+        pass  # Not variable, or FreeType built without variation support.
+
+
 @lru_cache(maxsize=256)
 def load_font(
     role: Literal["display", "mono"], px: int
@@ -203,9 +220,12 @@ def load_font(
     size = max(8, int(round(px)))
     for candidate in _candidate_font_paths(role):
         try:
-            return ImageFont.truetype(candidate, size=size)
+            font = ImageFont.truetype(candidate, size=size)
         except OSError:
             continue
+        if role == "display" and "Variable" in Path(candidate).name:
+            _set_weight(font, 700)
+        return font
     try:
         return ImageFont.load_default(size=size)
     except TypeError:

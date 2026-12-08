@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from app import db, explain, fda, interactions, pipeline, review, schedule_image
+from app import db, explain, fda, interactions, pipeline, ratelimit, review, schedule_image
 from app.extract import ImageInput
 from app.match import Reconciliation, reconcile
 from app.schedule import BOGOTA
@@ -64,6 +64,31 @@ app = FastAPI(title="MediClaro")
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+# Routes that spend Gemini quota, and their rate-limit bucket (app/ratelimit.py).
+_LIMITED_ROUTES = {"/analizar": "scan", "/alertas": "alerts"}
+
+
+@app.middleware("http")
+async def limit_quota_routes(request: Request, call_next):
+    bucket = _LIMITED_ROUTES.get(request.url.path) if request.method == "POST" else None
+    if bucket is not None:
+        client = ratelimit.client_address(
+            request.client.host if request.client else None,
+            request.headers.get("x-forwarded-for"),
+            ratelimit.trusted_proxies(),
+        )
+        scope = ratelimit.limiter.check(bucket, client)
+        if scope is not None:
+            # Checked before the upload is read, so a blocked client costs nothing.
+            return templates.TemplateResponse(
+                request=request,
+                name="limite.html",
+                context={"scope": scope},
+                status_code=429,
+                headers={"Retry-After": "3600"},
+            )
+    return await call_next(request)
 
 
 def _format_tag(tag: str) -> str:

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Límite de lecturas — MediClaro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="page page--results">
+    <header class="site-header">
+      <h1>{% if scope == "global" %}Límite diario alcanzado{% else %}Espere un momento{% endif %}</h1>
+    </header>
+
+    <main class="results-main">
+      <section class="error-box" role="alert">
+        {% if scope == "global" %}
+        <p>Esta demostración usa lecturas gratuitas y por hoy ya se usaron todas. Vuelva a intentarlo mañana.</p>
+        {% else %}
+        <p>Ya hizo varias lecturas en la última hora. Para que la demostración alcance para todos, espere una hora e intente de nuevo.</p>
+        {% endif %}
+        <p class="error-actions">
+          <a class="action-link" href="/">Volver al inicio</a>
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer site-footer--split">
+      <p>Información, no consejo médico.</p>
+      <p><a class="action-link" href="/">Nueva fórmula</a></p>
+    </footer>
+  </div>
+</body>
+</html>

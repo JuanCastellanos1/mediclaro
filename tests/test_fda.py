@@ -187,3 +187,17 @@ def test_pick_label_prefers_single_ingredient_over_combination():
         },
     ]
     assert _pick_label(results, "metformin").set_id == "single"
+
+
+def test_matching_quotes_skips_drug_name_lists():
+    from app.fda import matching_quotes
+
+    table = (
+        "Anticoagulants heparin, lepirudin Antiplatelet Agents aspirin, cilostazol, clopidogrel, "
+        "dipyridamole, prasugrel, ticlopidine Non-steroidal Anti-Inflammatory Agents celecoxib, "
+        "diclofenac, diflunisal, fenoprofen, ibuprofen, indomethacin, ketoprofen, naproxen. "
+    )
+    prose = "Concomitant use of ibuprofen and warfarin may increase the risk of serious bleeding. "
+    assert matching_quotes(table, "ibuprofen") == []
+    quotes = matching_quotes(table + "x " * 150 + prose, "ibuprofen")
+    assert quotes and all("serious bleeding" in q for q in quotes)

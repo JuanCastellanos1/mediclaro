@@ -344,6 +344,15 @@ def get_label(
     return info
 
 
+def _is_name_list(snippet: str) -> bool:
+    """True for comma-separated name lists (label tables), e.g. 'aspirin, cilostazol, clopidogrel, ...'."""
+    parts = [part.strip() for part in snippet.split(",") if part.strip()]
+    if len(parts) < 6:
+        return False
+    words = sum(len(part.split()) for part in parts)
+    return words / len(parts) <= 2.5
+
+
 def matching_quotes(label_text: str, other_name: str) -> list[str]:
     """Extract up to 3 deduplicated <=400-char windows mentioning other_name or its class."""
     collapsed = re.sub(r"\s+", " ", label_text or "").strip()
@@ -407,6 +416,10 @@ def matching_quotes(label_text: str, other_name: str) -> list[str]:
             continue
         if len(snippet) > 400:
             snippet = snippet[:400].rstrip()
+        if _is_name_list(snippet):
+            # A table cell of drug names says nothing a patient can act on,
+            # and its rewrite comes out vague: skip it.
+            continue
 
         accepted_spans.append((win_start, win_end))
         quotes.append(snippet)

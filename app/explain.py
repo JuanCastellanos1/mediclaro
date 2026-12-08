@@ -28,7 +28,8 @@ SYSTEM_PROMPT = (
     "Never add an interaction that is not in the input. "
     "Never say a combination is safe. "
     "Never suggest stopping, changing or adjusting a medicine. "
-    "Use the Spanish medicine names given in the input. Mention no other medicine."
+    "Use the Spanish medicine names given in the input. Mention no other medicine. "
+    "Write correct Spanish spelling with all accents (tildes) and ñ, e.g. médico, farmacéutico, combinación."
 )
 
 _RETRYABLE_CODES = frozenset({429, 500, 503})

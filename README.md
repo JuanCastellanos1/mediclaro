@@ -73,8 +73,10 @@ is held out. Field accuracy measures what the model read; schedule accuracy meas
 would show after the app's checks.
 
 **Synthetic Colombian boxes** (8 boxes rendered from real INVIMA CUM rows + blurred copies, labelled
-synthetic, reported separately): see [`EVAL_synth_boxes.md`](EVAL_synth_boxes.md) for the read accuracy
-and the INVIMA match rate. <!-- TODO: paste the headline numbers once the run is final -->
+synthetic, reported separately in [`EVAL_synth_boxes.md`](EVAL_synth_boxes.md)), Flash Lite: name 100% (16/16),
+strength 100% (16/16), INVIMA CUM match 100% (16/16), mean latency 4.9 s. One wrong field: a blurred
+registro sanitario read as 2008M instead of 2009M (medium confidence). The match rate is an upper bound,
+since every synthetic box is in the registry by construction.
 
 ### Two failure cases (from `EVAL.md`)
 

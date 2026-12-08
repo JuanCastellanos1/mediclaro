@@ -1,0 +1,9 @@
+{
+  "_note": "Core 30-image eval set chosen 2026-12-08 for the free tier (20 requests/day/model). Keeps the dev/test split from split.json and all three tiers. dev is the only set used for prompt tuning.",
+  "dev": ["box_01.jpg", "box_01_blur.jpg", "box_16.jpg", "box_16_blur.jpg", "box_11.jpg",
+          "rx_print_03.jpg", "rx_print_03_blur.jpg", "rx_hand_01.jpg", "rx_hand_01_blur.jpg", "unusable_01.jpg"],
+  "test": ["box_02.jpg", "box_02_blur.jpg", "box_05.jpg", "box_05_blur.jpg", "box_08.jpg", "box_08_blur.jpg",
+           "box_09.jpg", "box_09_blur.jpg", "box_13.jpg", "box_13_blur.jpg", "box_18.jpg",
+           "rx_print_01.jpg", "rx_print_01_blur.jpg", "rx_print_04.jpg", "rx_print_04_blur.jpg",
+           "rx_hand_02.jpg", "rx_hand_02_blur.jpg", "rx_hand_05.jpg", "rx_hand_05_blur.jpg", "rx_hand_07.jpg"]
+}

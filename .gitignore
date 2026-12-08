@@ -11,3 +11,5 @@ eval/images/
 *.log
 eval/raw_downloads/
 eval/cache/
+data/quota.json
+data/.quota.json.*

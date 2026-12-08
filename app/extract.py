@@ -13,6 +13,7 @@ from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
 
+from app.quota import QuotaTracker
 from app.schemas import ExtractionResult, FieldValue
 
 logger = logging.getLogger("mediclaro.extract")
@@ -30,12 +31,19 @@ SYSTEM_PROMPT = (
     "Return only the structured result."
 )
 
-# 3.8/3.7 Flash returned 503 "high demand" on the free tier all night on 2026-12-08;
+# 3.8 and 3.7 returned 503 all night on 2026-12-08;
 # 3.5 Flash answered every time, so it leads the chain until that changes.
 DEFAULT_MODEL = os.environ.get("MEDICLARO_MODEL", "gemini-3.5-flash")
-FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash"]
+FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash",
+]
 
 USER_ERROR_MESSAGE = "No pudimos leer esta imagen, intente de nuevo"
+QUOTA_EXHAUSTED_MESSAGE = (
+    "Se alcanzó el límite diario gratuito de lecturas. Intente de nuevo mañana."
+)
 
 _MAX_IMAGES = 10
 _MAX_ATTEMPTS = 4
@@ -59,10 +67,23 @@ _MIME_BY_SUFFIX = {
     ".heic": "image/heic",
 }
 
+_default_quota: QuotaTracker | None = None
+
+
+def _get_default_quota() -> QuotaTracker:
+    global _default_quota
+    if _default_quota is None:
+        _default_quota = QuotaTracker()
+    return _default_quota
+
 
 class ExtractionError(Exception):
-    def __init__(self, reason: str) -> None:
-        self.user_message = USER_ERROR_MESSAGE
+    def __init__(
+        self,
+        reason: str,
+        user_message: str = USER_ERROR_MESSAGE,
+    ) -> None:
+        self.user_message = user_message
         self.reason = reason
         super().__init__(f"{self.user_message} ({reason})")
 
@@ -98,6 +119,17 @@ def _build_model_chain(
     fallbacks = FALLBACK_MODELS if fallback_models is None else fallback_models
     candidates = [model or DEFAULT_MODEL, *fallbacks]
     return list(dict.fromkeys(candidates))
+
+
+def _is_per_day_429(exc: errors.APIError) -> bool:
+    parts = [
+        str(exc),
+        str(getattr(exc, "message", "") or ""),
+        str(getattr(exc, "details", "") or ""),
+    ]
+    haystack = " ".join(parts)
+    lower = haystack.lower()
+    return "perday" in lower or "per day" in lower
 
 
 def _check_response_valid(response: Any, model_used: str) -> str:
@@ -209,10 +241,26 @@ def extract(
     model: str | None = None,
     sleep: Callable[[float], None] = time.sleep,
     fallback_models: list[str] | None = None,
+    quota: QuotaTracker | None = None,
+    reserve: int = 0,
 ) -> tuple[ExtractionResult, str]:
     if not images or len(images) > _MAX_IMAGES:
         raise ValueError(
             f"Expected between 1 and {_MAX_IMAGES} images, got {len(images)}"
+        )
+
+    tracker = quota if quota is not None else _get_default_quota()
+    model_chain = _build_model_chain(model, fallback_models=fallback_models)
+
+    if not any(tracker.is_available(m, reserve) for m in model_chain):
+        logger.warning(
+            "No models available within daily quota (models=%s reserve=%d)",
+            model_chain,
+            reserve,
+        )
+        raise ExtractionError(
+            reason="quota_exhausted",
+            user_message=QUOTA_EXHAUSTED_MESSAGE,
         )
 
     if client is None:
@@ -227,13 +275,33 @@ def extract(
         response_schema=ExtractionResult,
     )
 
-    model_chain = _build_model_chain(model, fallback_models=fallback_models)
     response: Any = None
     model_used: str | None = None
     last_code: int | None = None
+    last_exc: Exception | None = None
+    tried_any = False
 
     for current_model in model_chain:
+        if not tracker.is_available(current_model, reserve):
+            logger.info(
+                "Skipping model=%s due to quota (remaining=%d reserve=%d)",
+                current_model,
+                tracker.remaining(current_model),
+                reserve,
+            )
+            continue
+
         for attempt in range(1, _MAX_ATTEMPTS + 1):
+            if not tracker.is_available(current_model, reserve):
+                logger.info(
+                    "Stopping retries on model=%s due to quota (remaining=%d reserve=%d)",
+                    current_model,
+                    tracker.remaining(current_model),
+                    reserve,
+                )
+                break
+
+            tried_any = True
             logger.info(
                 "Calling Gemini extraction model=%s attempt=%d/%d images=%d",
                 current_model,
@@ -247,9 +315,11 @@ def extract(
                     contents=contents,
                     config=config,
                 )
+                tracker.record(current_model)
                 model_used = current_model
                 break
             except errors.APIError as exc:
+                tracker.record(current_model)
                 code = getattr(exc, "code", None)
                 logger.warning(
                     "Gemini APIError model=%s attempt=%d/%d code=%s",
@@ -258,22 +328,27 @@ def extract(
                     _MAX_ATTEMPTS,
                     code,
                 )
+                if code == 429 and _is_per_day_429(exc):
+                    tracker.mark_exhausted(current_model)
+                    last_exc = exc
+                    logger.warning(
+                        "Daily quota exhausted on model=%s; moving to next model",
+                        current_model,
+                    )
+                    break
+
                 if code in _RETRYABLE_CODES:
                     last_code = code
-                    if attempt < _MAX_ATTEMPTS:
+                    last_exc = exc
+                    if attempt < _MAX_ATTEMPTS and tracker.is_available(
+                        current_model, reserve
+                    ):
                         delay = _RETRY_DELAYS[attempt - 1]
                         sleep(delay)
                         continue
-                    if code == 429:
-                        logger.error(
-                            "Extraction rate-limited after %d attempts on model=%s",
-                            _MAX_ATTEMPTS,
-                            current_model,
-                        )
-                        raise ExtractionError(reason="rate_limited") from exc
                     logger.warning(
                         "Exhausted %d attempts on model=%s with code=%s; trying next fallback",
-                        _MAX_ATTEMPTS,
+                        attempt,
                         current_model,
                         code,
                     )
@@ -290,9 +365,18 @@ def extract(
             break
 
     if model_used is None or response is None:
-        reason = f"api_error_{last_code}" if last_code is not None else "api_error_unknown"
+        if not tried_any or last_code is None:
+            logger.error("All models exhausted daily quota")
+            raise ExtractionError(
+                reason="quota_exhausted",
+                user_message=QUOTA_EXHAUSTED_MESSAGE,
+            ) from last_exc
+        if last_code == 429:
+            logger.error("All models rate-limited across fallback chain")
+            raise ExtractionError(reason="rate_limited") from last_exc
+        reason = f"api_error_{last_code}"
         logger.error("All models failed extraction reason=%s", reason)
-        raise ExtractionError(reason=reason)
+        raise ExtractionError(reason=reason) from last_exc
 
     raw_text = _check_response_valid(response, model_used)
 

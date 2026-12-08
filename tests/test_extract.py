@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -14,6 +15,7 @@ from app.extract import (
     build_contents,
     extract,
 )
+from app.quota import QuotaTracker
 from app.schemas import ExtractionResult
 
 
@@ -84,8 +86,18 @@ def _make_response(
     )
 
 
-def _make_api_error(code: int, status: str = "UNAVAILABLE") -> errors.APIError:
-    payload = {"error": {"code": code, "message": f"HTTP {code}", "status": status}}
+def _make_api_error(
+    code: int,
+    status: str = "UNAVAILABLE",
+    message: str | None = None,
+) -> errors.APIError:
+    payload = {
+        "error": {
+            "code": code,
+            "message": message or f"HTTP {code}",
+            "status": status,
+        }
+    }
     if code >= 500:
         return errors.ServerError(code, payload)
     return errors.ClientError(code, payload)
@@ -114,19 +126,35 @@ def _sample_images() -> list[ImageInput]:
     ]
 
 
+def _make_quota(tmp_path: Path, limit: int = 20) -> QuotaTracker:
+    return QuotaTracker(
+        path=tmp_path / "quota.json",
+        limit=limit,
+        day_fn=lambda: "2026-12-08",
+    )
+
+
 def test_happy_path_returns_extraction_result_and_default_model(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.8-flash")
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
     client = FakeClient([_make_response(_valid_payload())])
+    quota = _make_quota(tmp_path)
     sleeps: list[float] = []
 
-    result, model_used = extract(_sample_images(), client=client, sleep=sleeps.append)
+    result, model_used = extract(
+        _sample_images(),
+        client=client,
+        sleep=sleeps.append,
+        quota=quota,
+    )
 
     assert isinstance(result, ExtractionResult)
-    assert model_used == "gemini-3.8-flash"
-    assert client.called_models == ["gemini-3.8-flash"]
+    assert model_used == "gemini-3.5-flash"
+    assert client.called_models == ["gemini-3.5-flash"]
     assert sleeps == []
+    assert quota.used("gemini-3.5-flash") == 1
     assert result.prescription_image_index == 0
     assert result.prescription_lines[0].name_as_written.value == "Losartán 50 mg"
     assert len(result.boxes) == 1
@@ -134,14 +162,21 @@ def test_happy_path_returns_extraction_result_and_default_model(
 
 def test_unreadable_field_with_value_is_forced_to_none(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.8-flash")
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
     payload = _valid_payload(
         dose_field=_field("2 tabletas", confidence="low", unreadable=True)
     )
     client = FakeClient([_make_response(payload)])
+    quota = _make_quota(tmp_path)
 
-    result, _ = extract(_sample_images(), client=client, sleep=lambda _: None)
+    result, _ = extract(
+        _sample_images(),
+        client=client,
+        sleep=lambda _: None,
+        quota=quota,
+    )
 
     dose = result.prescription_lines[0].dose
     assert dose.unreadable is True
@@ -150,8 +185,9 @@ def test_unreadable_field_with_value_is_forced_to_none(
 
 def test_503_four_times_falls_back_to_next_model_with_backoff(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.8-flash")
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
     client = FakeClient(
         [
             _make_api_error(503),
@@ -161,37 +197,57 @@ def test_503_four_times_falls_back_to_next_model_with_backoff(
             _make_response(_valid_payload()),
         ]
     )
+    quota = _make_quota(tmp_path)
     sleeps: list[float] = []
 
-    result, model_used = extract(_sample_images(), client=client, sleep=sleeps.append)
+    result, model_used = extract(
+        _sample_images(),
+        client=client,
+        sleep=sleeps.append,
+        quota=quota,
+    )
 
     assert isinstance(result, ExtractionResult)
-    assert model_used == "gemini-3.7-flash"
+    assert model_used == "gemini-3.5-flash-lite"
     assert sleeps == [2, 4, 8]
     assert client.called_models == [
-        "gemini-3.8-flash",
-        "gemini-3.8-flash",
-        "gemini-3.8-flash",
-        "gemini-3.8-flash",
-        "gemini-3.7-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
     ]
+    assert quota.used("gemini-3.5-flash") == 4
+    assert quota.used("gemini-3.5-flash-lite") == 1
 
 
-def test_finish_reason_safety_raises_extraction_error() -> None:
+def test_finish_reason_safety_raises_extraction_error(tmp_path: Path) -> None:
     client = FakeClient([_make_response(_valid_payload(), finish_reason="SAFETY")])
+    quota = _make_quota(tmp_path)
 
     with pytest.raises(ExtractionError) as exc_info:
-        extract(_sample_images(), client=client, sleep=lambda _: None)
+        extract(
+            _sample_images(),
+            client=client,
+            sleep=lambda _: None,
+            quota=quota,
+        )
 
     assert exc_info.value.user_message == "No pudimos leer esta imagen, intente de nuevo"
     assert exc_info.value.reason == "finish_SAFETY"
 
 
-def test_malformed_json_raises_invalid_json_error() -> None:
+def test_malformed_json_raises_invalid_json_error(tmp_path: Path) -> None:
     client = FakeClient([_make_response("{not valid json")])
+    quota = _make_quota(tmp_path)
 
     with pytest.raises(ExtractionError) as exc_info:
-        extract(_sample_images(), client=client, sleep=lambda _: None)
+        extract(
+            _sample_images(),
+            client=client,
+            sleep=lambda _: None,
+            quota=quota,
+        )
 
     assert exc_info.value.reason == "invalid_json"
     assert exc_info.value.user_message == "No pudimos leer esta imagen, intente de nuevo"
@@ -211,7 +267,7 @@ def test_build_contents_puts_image_parts_first_and_ends_with_index_text() -> Non
     assert contents[-1] == "Imagen 0\nImagen 1"
 
 
-def test_out_of_range_box_image_index_is_dropped() -> None:
+def test_out_of_range_box_image_index_is_dropped(tmp_path: Path) -> None:
     payload = _valid_payload(
         boxes=[
             {
@@ -237,30 +293,150 @@ def test_out_of_range_box_image_index_is_dropped() -> None:
         ]
     )
     client = FakeClient([_make_response(payload)])
+    quota = _make_quota(tmp_path)
 
-    result, _ = extract(_sample_images(), client=client, sleep=lambda _: None)
+    result, _ = extract(
+        _sample_images(),
+        client=client,
+        sleep=lambda _: None,
+        quota=quota,
+    )
 
     assert len(result.boxes) == 1
     assert result.boxes[0].image_index == 1
     assert result.boxes[0].brand_name.value == "Valid Box"
 
 
-def test_persistent_429_raises_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.8-flash")
+def test_persistent_429_raises_rate_limited(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
     client = FakeClient(
         [
-            _make_api_error(429, status="RESOURCE_EXHAUSTED"),
-            _make_api_error(429, status="RESOURCE_EXHAUSTED"),
-            _make_api_error(429, status="RESOURCE_EXHAUSTED"),
-            _make_api_error(429, status="RESOURCE_EXHAUSTED"),
+            _make_api_error(
+                429,
+                status="RESOURCE_EXHAUSTED",
+                message="GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+            )
+            for _ in range(8)
         ]
     )
+    quota = _make_quota(tmp_path)
     sleeps: list[float] = []
 
     with pytest.raises(ExtractionError) as exc_info:
-        extract(_sample_images(), client=client, sleep=sleeps.append)
+        extract(
+            _sample_images(),
+            client=client,
+            sleep=sleeps.append,
+            fallback_models=["gemini-3.5-flash-lite"],
+            quota=quota,
+        )
 
     assert exc_info.value.reason == "rate_limited"
     assert exc_info.value.user_message == "No pudimos leer esta imagen, intente de nuevo"
-    assert sleeps == [2, 4, 8]
-    assert client.called_models == ["gemini-3.8-flash"] * 4
+    assert sleeps == [2, 4, 8, 2, 4, 8]
+    assert client.called_models == [
+        "gemini-3.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+    ]
+
+
+def test_per_day_429_marks_exhausted_and_rotates_without_sleeping(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
+    client = FakeClient(
+        [
+            _make_api_error(
+                429,
+                status="RESOURCE_EXHAUSTED",
+                message=(
+                    "Quota exceeded for quotaId "
+                    "GenerateRequestsPerDayPerProjectPerModel-FreeTier. "
+                    "Please retry in 2h30m6s."
+                ),
+            ),
+            _make_response(_valid_payload()),
+        ]
+    )
+    quota = _make_quota(tmp_path)
+    sleeps: list[float] = []
+
+    result, model_used = extract(
+        _sample_images(),
+        client=client,
+        sleep=sleeps.append,
+        quota=quota,
+    )
+
+    assert isinstance(result, ExtractionResult)
+    assert model_used == "gemini-3.5-flash-lite"
+    assert sleeps == []
+    assert client.called_models == ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    assert quota.is_available("gemini-3.5-flash") is False
+    assert quota.used("gemini-3.5-flash") == 1
+    assert quota.used("gemini-3.5-flash-lite") == 1
+
+
+def test_exhausted_first_model_is_never_called(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
+    quota = _make_quota(tmp_path)
+    quota.mark_exhausted("gemini-3.5-flash")
+    client = FakeClient([_make_response(_valid_payload())])
+    sleeps: list[float] = []
+
+    result, model_used = extract(
+        _sample_images(),
+        client=client,
+        sleep=sleeps.append,
+        quota=quota,
+    )
+
+    assert isinstance(result, ExtractionResult)
+    assert model_used == "gemini-3.5-flash-lite"
+    assert client.called_models == ["gemini-3.5-flash-lite"]
+    assert sleeps == []
+
+
+def test_all_models_unavailable_raises_quota_exhausted(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
+    quota = _make_quota(tmp_path)
+    for model_name in [
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash",
+    ]:
+        quota.mark_exhausted(model_name)
+
+    client = FakeClient([])
+
+    with pytest.raises(ExtractionError) as exc_info:
+        extract(
+            _sample_images(),
+            client=client,
+            sleep=lambda _: None,
+            quota=quota,
+        )
+
+    assert exc_info.value.reason == "quota_exhausted"
+    assert (
+        exc_info.value.user_message
+        == "Se alcanzó el límite diario gratuito de lecturas. Intente de nuevo mañana."
+    )
+    assert client.called_models == []

@@ -24,6 +24,7 @@ from app.extract import (
     guess_mime,
 )
 from app.match import match_box_to_cum
+from app.quota import QuotaTracker
 from app.schemas import ExtractionResult
 from eval.scoring import aggregate, score_image
 
@@ -32,6 +33,7 @@ EVAL_DIR = ROOT / "eval"
 IMAGES_DIR = EVAL_DIR / "images"
 TRUTH_DIR = EVAL_DIR / "truth"
 SPLIT_PATH = EVAL_DIR / "split.json"
+CORE_SPLIT_PATH = EVAL_DIR / "core30.json"
 CACHE_DIR = EVAL_DIR / "cache"
 RESULTS_DIR = EVAL_DIR / "results"
 REPORT_PATH = ROOT / "EVAL.md"
@@ -44,6 +46,19 @@ KINDS_ORDER: tuple[str, ...] = (
     "box_hard",
     "unusable",
 )
+
+_CACHEABLE_EXACT_ERRORS = frozenset({"invalid_json", "max_tokens", "empty"})
+
+
+def _is_cacheable_error(error: str | None) -> bool:
+    """Return True for success or non-transient errors; False for transient failures."""
+    if error is None:
+        return True
+    if error in _CACHEABLE_EXACT_ERRORS:
+        return True
+    if error.startswith("finish_") or error.startswith("blocked_"):
+        return True
+    return False
 
 
 def _safe_name(name: str) -> str:
@@ -105,7 +120,7 @@ class CountingClient:
         return getattr(self._client, name)
 
 
-def _load_split(split_path: Path = SPLIT_PATH) -> dict[str, list[str]]:
+def _load_split(split_path: Path = SPLIT_PATH) -> dict[str, Any]:
     return json.loads(split_path.read_text(encoding="utf-8"))
 
 
@@ -172,6 +187,8 @@ def run_model_on_set(
     items: list[tuple[str, str]],
     sleep_s: float,
     allow_fallback: bool,
+    quota: QuotaTracker | None = None,
+    reserve: int = 5,
     cache_dir: Path = CACHE_DIR,
     results_dir: Path = RESULTS_DIR,
     images_dir: Path = IMAGES_DIR,
@@ -182,7 +199,10 @@ def run_model_on_set(
     model_cache_dir = cache_dir / safe_model
     model_cache_dir.mkdir(parents=True, exist_ok=True)
     results_dir.mkdir(parents=True, exist_ok=True)
+    out_path = results_dir / f"{safe_model}__{split_set}.jsonl"
+    out_path.write_text("", encoding="utf-8")  # one run = one file; rows appended as they finish
 
+    tracker = quota if quota is not None else QuotaTracker()
     schema = ExtractionResult.model_json_schema()
     fallback_models = None if allow_fallback else []
 
@@ -201,8 +221,18 @@ def run_model_on_set(
             key = make_cache_key(img_bytes, SYSTEM_PROMPT, schema)
             cache_path = model_cache_dir / f"{key}.json"
 
+            cached: dict[str, Any] | None = None
             if cache_path.exists():
-                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                try:
+                    candidate = json.loads(cache_path.read_text(encoding="utf-8"))
+                    if isinstance(candidate, dict) and _is_cacheable_error(
+                        candidate.get("error")
+                    ):
+                        cached = candidate
+                except (OSError, ValueError):
+                    cached = None
+
+            if cached is not None:
                 pred = (
                     ExtractionResult.model_validate(cached["result"])
                     if cached.get("result") is not None
@@ -214,6 +244,13 @@ def run_model_on_set(
                 requests_used = 0
                 status = "cached ok" if error is None else f"cached error:{error}"
             else:
+                if not allow_fallback and not tracker.is_available(model, reserve):
+                    print(
+                        f"quota reached for {model}, resume tomorrow",
+                        flush=True,
+                    )
+                    break
+
                 if made_uncached_call and sleep_s > 0:
                     time.sleep(sleep_s)
                 if client is None:
@@ -227,32 +264,50 @@ def run_model_on_set(
                 pred = None
                 error = None
                 model_used = model
+                quota_hit = False
                 try:
                     pred, model_used = extract(
                         [image_input],
                         client=client,
                         model=model,
                         fallback_models=fallback_models,
+                        quota=tracker,
+                        reserve=reserve,
                     )
                 except ExtractionError as exc:
-                    error = exc.reason
+                    if exc.reason == "quota_exhausted":
+                        quota_hit = True
+                    else:
+                        error = exc.reason
                 except Exception as exc:  # pragma: no cover - defensive
                     error = f"unexpected_{type(exc).__name__}"
                 latency_s = round(time.perf_counter() - t0, 3)
                 requests_used = client.reset_requests()
                 made_uncached_call = True
 
-                cache_payload = {
-                    "result": pred.model_dump(mode="json") if pred is not None else None,
-                    "error": error,
-                    "model_used": model_used,
-                    "latency_s": latency_s,
-                    "requests": requests_used,
-                }
-                cache_path.write_text(
-                    json.dumps(cache_payload, ensure_ascii=False, indent=2),
-                    encoding="utf-8",
-                )
+                if quota_hit:
+                    print(
+                        f"quota reached for {model}, resume tomorrow",
+                        flush=True,
+                    )
+                    break
+
+                if _is_cacheable_error(error):
+                    cache_payload = {
+                        "result": (
+                            pred.model_dump(mode="json")
+                            if pred is not None
+                            else None
+                        ),
+                        "error": error,
+                        "model_used": model_used,
+                        "latency_s": latency_s,
+                        "requests": requests_used,
+                    }
+                    cache_path.write_text(
+                        json.dumps(cache_payload, ensure_ascii=False, indent=2),
+                        encoding="utf-8",
+                    )
                 status = "ok" if error is None else f"error:{error}"
 
             row = score_image(truth, pred, error=error)
@@ -268,6 +323,10 @@ def run_model_on_set(
             row["cum_details"] = cum_details
             rows.append(row)
 
+            with out_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                fh.flush()
+
             print(
                 f"[{idx}/{total}] {filename} {model_used} {latency_s:.2f}s {status}",
                 flush=True,
@@ -275,11 +334,6 @@ def run_model_on_set(
     finally:
         if cum_conn is not None:
             cum_conn.close()
-
-    out_path = results_dir / f"{safe_model}__{split_set}.jsonl"
-    with out_path.open("w", encoding="utf-8") as fh:
-        for row in rows:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     return rows
 
@@ -341,6 +395,8 @@ def _dataset_composition(
     by_kind: Counter[str] = Counter()
     by_tier: Counter[str] = Counter()
     for split_name, filenames in split.items():
+        if split_name.startswith("_") or not isinstance(filenames, list):
+            continue
         by_set[split_name] += len(filenames)
         for fn in filenames:
             try:
@@ -660,6 +716,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Dataset split to evaluate (default: dev).",
     )
     parser.add_argument(
+        "--core",
+        action="store_true",
+        help="Restrict evaluation to the 30-image core set (eval/core30.json).",
+    )
+    parser.add_argument(
         "--model",
         dest="models",
         action="extend",
@@ -677,6 +738,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Maximum number of images to evaluate per model.",
+    )
+    parser.add_argument(
+        "--reserve",
+        type=int,
+        default=5,
+        help="Keep at least this many daily requests free per model for the live demo (default: 5).",
     )
     fb_group = parser.add_mutually_exclusive_group()
     fb_group.add_argument(
@@ -711,7 +778,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         raise SystemExit("Pass at least one --model ID (or --report to rebuild EVAL.md).")
 
-    split = _load_split()
+    split_path = CORE_SPLIT_PATH if args.core else SPLIT_PATH
+    split = _load_split(split_path)
     if args.split_set == "all":
         items = [("dev", fn) for fn in split.get("dev", [])] + [
             ("test", fn) for fn in split.get("test", [])
@@ -722,6 +790,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit is not None:
         items = items[: max(0, args.limit)]
 
+    quota = QuotaTracker()
     for model in models:
         rows = run_model_on_set(
             model=model,
@@ -729,6 +798,8 @@ def main(argv: list[str] | None = None) -> int:
             items=items,
             sleep_s=args.sleep,
             allow_fallback=args.allow_fallback,
+            quota=quota,
+            reserve=args.reserve,
         )
         _print_summary(model, args.split_set, rows)
 

@@ -116,7 +116,7 @@ a different source. The Wikimedia Commons authors and licenses for each evaluati
 
 ## Run it
 
-Hosted demo: runs on Render's free plan (see [`DEPLOY.md`](DEPLOY.md)). The free service sleeps after 15 minutes
+Hosted demo: https://mediclaro.onrender.com – runs on Render's free plan (see [`DEPLOY.md`](DEPLOY.md)). The free service sleeps after 15 minutes
 without visits, so the first page load after a pause can take about a minute; after that it is fast.
 
 Locally:

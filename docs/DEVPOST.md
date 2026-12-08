@@ -4,7 +4,7 @@
 **Tagline:** One photo of a Colombian prescription and your pill boxes → a schedule you verified, a printable
 pill card, and interaction alerts in plain Spanish.
 
-**Links:** GitHub https://github.com/JuanCastellanos1/mediclaro · Live demo: _Render URL, added after deploy_ ·
+**Links:** GitHub https://github.com/JuanCastellanos1/mediclaro · Live demo: https://mediclaro.onrender.com (free plan: the first visit after 15 idle minutes takes about a minute) ·
 Video: _YouTube link_
 
 ## Inspiration

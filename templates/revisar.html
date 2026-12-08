@@ -1,4 +1,5 @@
 {% from "_macros.html" import med_glyph %}
+{% from "_steps.html" import steps %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -14,6 +15,10 @@
 <body>
   <div class="page page--review">
     <header class="site-header">
+      {{ steps(2) }}
+      <div class="back-row">
+        <a class="back-link" href="/">← Atrás</a>
+      </div>
       <h1>Revisar su fórmula</h1>
       <p class="review-lead">Confirme lo que marcamos en amarillo. Nada se programa sin su confirmación.</p>
       {% if model_used or elapsed_s is not none %}
@@ -28,13 +33,13 @@
       </div>
       {% endif %}
 
+      {% if entries %}
       <form class="review-form" id="review-form" method="post" action="/confirmar">
         <input type="hidden" name="extraction_json" value="{{ extraction_json }}">
         <input type="hidden" name="model_used" value="{{ model_used or '' }}">
         <input type="hidden" name="elapsed_s" value="{{ elapsed_s if elapsed_s is not none else '' }}">
 
         <div class="review-content">
-          {% if entries %}
           <ol class="formula-list">
             {% for entry in entries %}
             <li class="formula-entry">
@@ -116,9 +121,6 @@
             </li>
             {% endfor %}
           </ol>
-          {% else %}
-          <p class="empty-formula">No se encontraron líneas de medicamentos en las imágenes.</p>
-          {% endif %}
 
           {% if extra_boxes %}
           <section class="results-section extra-boxes-review" aria-labelledby="heading-extra-boxes">
@@ -166,10 +168,17 @@
             type="submit"
             aria-describedby="pending"
           >
-            Continuar
+            Confirmar
           </button>
         </div>
       </form>
+      {% else %}
+      <section class="empty-state" aria-label="Sin medicamentos encontrados">
+        <p class="empty-state-title">No encontramos medicamentos en la foto.</p>
+        <p class="empty-state-help">Tome la foto de nuevo con buena luz, de frente y sin sombras.</p>
+        <a class="submit-button link-button" href="/">Tomar otra foto</a>
+      </section>
+      {% endif %}
     </main>
 
     <footer class="site-footer site-footer--split">

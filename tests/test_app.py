@@ -160,6 +160,7 @@ def test_index_returns_200_and_contains_prompt():
     response = client.get("/")
     assert response.status_code == 200
     assert "Toma una foto" in response.text
+    assert 'aria-current="step"' in response.text
 
 
 def test_health_returns_ok():
@@ -197,7 +198,7 @@ def test_analizar_with_no_files_returns_400():
     assert "Seleccione al menos una foto" in response.text
 
 
-def test_analizar_with_png_returns_200_and_pastillero(tmp_path, monkeypatch):
+def test_analizar_with_png_returns_200_and_revisar(tmp_path, monkeypatch):
     db_file = _make_tmp_cum_db(tmp_path)
     original_connect = app_db.connect
     monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
@@ -216,10 +217,38 @@ def test_analizar_with_png_returns_200_and_pastillero(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert "Revisar su fórmula" in response.text
     assert "Losartán 50 mg" in response.text
+    assert "Confirmar" in response.text
+    assert "Atrás" in response.text
     assert (
         "Faltan 0 por revisar" in response.text
         or "Todo revisado" in response.text
     )
+
+
+def test_analizar_empty_lines_shows_empty_state(tmp_path, monkeypatch):
+    db_file = _make_tmp_cum_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    empty_extraction = ExtractionResult(
+        prescription_image_index=0,
+        prescription_lines=[],
+        boxes=[],
+        unusable_images=[],
+    )
+    monkeypatch.setattr(
+        app_pipeline,
+        "extract",
+        lambda images: (empty_extraction, "gemini-fake-flash"),
+    )
+
+    response = client.post(
+        "/analizar",
+        files={"formula": ("formula.png", _small_png_bytes(), "image/png")},
+    )
+    assert response.status_code == 200
+    assert "No encontramos medicamentos en la foto." in response.text
+    assert "Tomar otra foto" in response.text
 
 
 def test_analizar_low_confidence_frequency_shows_pending_one(tmp_path, monkeypatch):
@@ -273,7 +302,7 @@ def test_confirmar_without_checkbox_returns_400_and_pending_alert(
     assert "cada 12 horas" in response.text
 
 
-def test_confirmar_with_edit_and_checkbox_returns_200_and_pastillero(
+def test_confirmar_with_edit_and_checkbox_returns_200_and_horario(
     tmp_path, monkeypatch
 ):
     db_file = _make_tmp_cum_db(tmp_path)
@@ -298,13 +327,45 @@ def test_confirmar_with_edit_and_checkbox_returns_200_and_pastillero(
         },
     )
     assert response.status_code == 200
+    assert "Descargar mi horario" in response.text
     assert "Pastillero de hoy" in response.text
     assert "08:00" in response.text
     assert "20:00" in response.text
     assert "VERIFICADO INVIMA" in response.text
+    assert 'steps-item--current" aria-current="step"' in response.text
+    assert ">3</span>" in response.text
 
 
-def test_confirmar_shows_grave_alert_with_fda_explanation(tmp_path, monkeypatch):
+def test_confirmar_shows_grave_banner_without_calling_openfda(tmp_path, monkeypatch):
+    db_file = _make_tmp_ddinter_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    def should_not_call(*args, **kwargs):
+        raise AssertionError("openFDA must not be called on /confirmar")
+
+    monkeypatch.setattr(app_fda, "quotes_for_pair", should_not_call)
+
+    extraction = ExtractionResult.model_validate(_warfarin_ibuprofen_extraction_dict())
+    extraction_json = json.dumps(
+        extraction.model_dump(mode="json"), ensure_ascii=False
+    )
+
+    response = client.post(
+        "/confirmar",
+        data={
+            "extraction_json": extraction_json,
+            "model_used": "gemini-fake-flash",
+            "elapsed_s": "1.0",
+        },
+    )
+    assert response.status_code == 200
+    assert "Descargar mi horario" in response.text
+    assert "Hay 1 alerta GRAVE entre sus medicamentos." in response.text
+    assert "paso 4" in response.text
+
+
+def test_alertas_shows_grave_alert_with_fda_explanation(tmp_path, monkeypatch):
     db_file = _make_tmp_ddinter_db(tmp_path)
     original_connect = app_db.connect
     monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
@@ -334,14 +395,12 @@ def test_confirmar_shows_grave_alert_with_fda_explanation(tmp_path, monkeypatch)
     )
 
     extraction = ExtractionResult.model_validate(_warfarin_ibuprofen_extraction_dict())
-    extraction_json = json.dumps(
-        extraction.model_dump(mode="json"), ensure_ascii=False
-    )
+    confirmed_json = extraction.model_dump_json()
 
     response = client.post(
-        "/confirmar",
+        "/alertas",
         data={
-            "extraction_json": extraction_json,
+            "confirmed_json": confirmed_json,
             "model_used": "gemini-fake-flash",
             "elapsed_s": "1.0",
         },
@@ -353,9 +412,10 @@ def test_confirmar_shows_grave_alert_with_fda_explanation(tmp_path, monkeypatch)
     assert "Según la etiqueta oficial (FDA, EE. UU.):" in response.text
     assert "Ver la etiqueta en DailyMed" in response.text
     assert "Ver texto original (inglés)" in response.text
+    assert "Terminar" in response.text
 
 
-def test_confirmar_shows_base_alert_when_explain_returns_empty(tmp_path, monkeypatch):
+def test_alertas_shows_base_alert_when_explain_returns_empty(tmp_path, monkeypatch):
     db_file = _make_tmp_ddinter_db(tmp_path)
     original_connect = app_db.connect
     monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
@@ -380,14 +440,12 @@ def test_confirmar_shows_base_alert_when_explain_returns_empty(tmp_path, monkeyp
     )
 
     extraction = ExtractionResult.model_validate(_warfarin_ibuprofen_extraction_dict())
-    extraction_json = json.dumps(
-        extraction.model_dump(mode="json"), ensure_ascii=False
-    )
+    confirmed_json = extraction.model_dump_json()
 
     response = client.post(
-        "/confirmar",
+        "/alertas",
         data={
-            "extraction_json": extraction_json,
+            "confirmed_json": confirmed_json,
             "model_used": "gemini-fake-flash",
             "elapsed_s": "1.0",
         },
@@ -399,7 +457,7 @@ def test_confirmar_shows_base_alert_when_explain_returns_empty(tmp_path, monkeyp
     assert "Según la etiqueta oficial" not in response.text
 
 
-def test_confirmar_shows_base_alert_when_openfda_raises(tmp_path, monkeypatch):
+def test_alertas_shows_base_alert_when_openfda_raises(tmp_path, monkeypatch):
     db_file = _make_tmp_ddinter_db(tmp_path)
     original_connect = app_db.connect
     monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
@@ -410,14 +468,12 @@ def test_confirmar_shows_base_alert_when_openfda_raises(tmp_path, monkeypatch):
     monkeypatch.setattr(app_fda, "quotes_for_pair", boom)
 
     extraction = ExtractionResult.model_validate(_warfarin_ibuprofen_extraction_dict())
-    extraction_json = json.dumps(
-        extraction.model_dump(mode="json"), ensure_ascii=False
-    )
+    confirmed_json = extraction.model_dump_json()
 
     response = client.post(
-        "/confirmar",
+        "/alertas",
         data={
-            "extraction_json": extraction_json,
+            "confirmed_json": confirmed_json,
             "model_used": "gemini-fake-flash",
             "elapsed_s": "1.0",
         },
@@ -426,6 +482,22 @@ def test_confirmar_shows_base_alert_when_openfda_raises(tmp_path, monkeypatch):
     assert "Alertas entre sus medicamentos" in response.text
     assert "GRAVE" in response.text
     assert "DDInter clasifica esta combinación como GRAVE" in response.text
+
+
+def test_alertas_rejects_oversized_or_invalid_confirmed_json():
+    bad_json_resp = client.post(
+        "/alertas",
+        data={"confirmed_json": "{not valid json"},
+    )
+    assert bad_json_resp.status_code == 400
+    assert "No se pudieron leer los datos de la fórmula." in bad_json_resp.text
+
+    oversized_resp = client.post(
+        "/alertas",
+        data={"confirmed_json": "x" * 200_001},
+    )
+    assert oversized_resp.status_code == 400
+    assert "No se pudieron leer los datos de la fórmula." in oversized_resp.text
 
 
 def test_confirmar_rejects_oversized_or_invalid_extraction_json():
@@ -442,6 +514,59 @@ def test_confirmar_rejects_oversized_or_invalid_extraction_json():
     )
     assert oversized_resp.status_code == 400
     assert "No se pudieron leer los datos de la fórmula." in oversized_resp.text
+
+
+def test_horario_png_returns_phone_and_print_images(tmp_path, monkeypatch):
+    db_file = _make_tmp_ddinter_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    extraction = ExtractionResult.model_validate(_warfarin_ibuprofen_extraction_dict())
+    confirmed_json = extraction.model_dump_json()
+
+    phone_resp = client.post(
+        "/horario.png",
+        data={"confirmed_json": confirmed_json, "size": "phone"},
+    )
+    assert phone_resp.status_code == 200
+    assert phone_resp.headers["content-type"].startswith("image/png")
+    assert 'filename="mi-horario-telefono.png"' in phone_resp.headers["content-disposition"]
+    with Image.open(io.BytesIO(phone_resp.content)) as img:
+        assert img.width == 1080
+        assert img.height >= 1920
+
+    print_resp = client.post(
+        "/horario.png",
+        data={"confirmed_json": confirmed_json, "size": "print"},
+    )
+    assert print_resp.status_code == 200
+    assert print_resp.headers["content-type"].startswith("image/png")
+    assert 'filename="mi-horario-a4.png"' in print_resp.headers["content-disposition"]
+    with Image.open(io.BytesIO(print_resp.content)) as img:
+        assert img.size == (2480, 3508)
+
+
+def test_horario_png_rejects_bad_size_and_invalid_json():
+    extraction = ExtractionResult.model_validate(_sample_extraction_dict())
+    confirmed_json = extraction.model_dump_json()
+
+    bad_size = client.post(
+        "/horario.png",
+        data={"confirmed_json": confirmed_json, "size": "poster"},
+    )
+    assert bad_size.status_code == 400
+
+    bad_json = client.post(
+        "/horario.png",
+        data={"confirmed_json": "{invalid", "size": "phone"},
+    )
+    assert bad_json.status_code == 400
+
+    oversized = client.post(
+        "/horario.png",
+        data={"confirmed_json": "x" * 200_001, "size": "phone"},
+    )
+    assert oversized.status_code == 400
 
 
 def test_calendario_ics_returns_text_calendar():

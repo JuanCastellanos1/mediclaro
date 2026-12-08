@@ -7,7 +7,7 @@ import re
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
-from app import db, explain, fda, interactions, pipeline, review
+from app import db, explain, fda, interactions, pipeline, review, schedule_image
 from app.extract import ImageInput
 from app.match import Reconciliation, reconcile
 from app.schedule import BOGOTA
@@ -83,6 +83,38 @@ def _parse_elapsed_s(raw: Any) -> float | None:
     return val if math.isfinite(val) and val >= 0 else None
 
 
+def _parse_extraction_json(raw: Any) -> ExtractionResult | None:
+    if (
+        not isinstance(raw, str)
+        or not raw
+        or len(raw) > MAX_EXTRACTION_JSON_CHARS
+    ):
+        return None
+    try:
+        return ExtractionResult.model_validate_json(raw)
+    except (ValueError, ValidationError):
+        return None
+
+
+def _error_response(
+    request: Request, message: str, status_code: int = 400
+) -> HTMLResponse:
+    error_result = pipeline.RunResult(
+        extraction=None,
+        reconciliation=None,
+        schedule=None,
+        model_used=None,
+        elapsed_s=None,
+        error_message=message,
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="resultado.html",
+        context={"result": error_result},
+        status_code=status_code,
+    )
+
+
 async def _read_upload_bounded(
     upload: UploadFile, remaining_bytes: int
 ) -> tuple[bytes, bool]:
@@ -134,6 +166,17 @@ def _finish_pipeline_sync(
         conn.close()
 
 
+def _check_ddinter_only_sync(
+    reconciliation: Reconciliation,
+) -> interactions.InteractionReport:
+    conn = db.connect()
+    try:
+        medicines = interactions.medicines_from(reconciliation)
+        return interactions.find_interactions(conn, medicines)
+    finally:
+        conn.close()
+
+
 def _check_interactions_sync(
     reconciliation: Reconciliation,
 ) -> tuple[
@@ -141,12 +184,7 @@ def _check_interactions_sync(
     dict[str, tuple[list[str], fda.LabelInfo | None]],
     dict[str, tuple[str, str]],
 ]:
-    conn = db.connect()
-    try:
-        medicines = interactions.medicines_from(reconciliation)
-        report = interactions.find_interactions(conn, medicines)
-    finally:
-        conn.close()
+    report = _check_ddinter_only_sync(reconciliation)
 
     deadline = time.monotonic() + _INTERACTION_DEADLINE_S
     quotes_by_id: dict[str, tuple[list[str], fda.LabelInfo | None]] = {}
@@ -296,22 +334,51 @@ def _build_revisar_context(
     }
 
 
-def _build_resultado_context(
+def _build_alert_banner(
+    report: interactions.InteractionReport | None,
+) -> tuple[str | None, bool]:
+    if report is None:
+        return None, False
+    important = [
+        alert for alert in report.alerts if alert.level in ("Major", "Moderate")
+    ]
+    if not important:
+        return None, False
+
+    levels: list[str] = []
+    has_major = any(alert.level == "Major" for alert in important)
+    has_moderate = any(alert.level == "Moderate" for alert in important)
+    if has_major:
+        levels.append("GRAVE")
+    if has_moderate:
+        levels.append("MODERADA")
+    level_label = " / ".join(levels)
+
+    count = len(important)
+    if count == 1:
+        text = (
+            f"Hay 1 alerta {level_label} entre sus medicamentos. "
+            "Véala en el paso 4."
+        )
+    else:
+        text = (
+            f"Hay {count} alertas {level_label} entre sus medicamentos. "
+            "Véalas en el paso 4."
+        )
+    return text, has_major
+
+
+def _build_horario_context(
     result: pipeline.RunResult,
-    interaction_data: (
-        tuple[
-            interactions.InteractionReport,
-            dict[str, tuple[list[str], fda.LabelInfo | None]],
-            dict[str, tuple[str, str]],
-        ]
-        | None
-    ) = None,
+    confirmed_json: str,
+    ddinter_report: interactions.InteractionReport | None = None,
 ) -> dict[str, Any]:
     slots: list[dict[str, Any]] = []
     prn_items: list[dict[str, Any]] = []
     unscheduled_review_names: list[str] = []
     lines_json = ""
     line_index_map = _line_index_map(result.reconciliation)
+    has_scheduled_doses = False
 
     if result.reconciliation is not None and result.schedule is not None:
         doses_by_slot: dict[str, list[dict[str, Any]]] = {
@@ -320,6 +387,7 @@ def _build_resultado_context(
         scheduled_line_nos: set[int] = set()
         for dose in result.schedule.doses:
             scheduled_line_nos.add(dose.line_no)
+            has_scheduled_doses = True
             doses_by_slot[dose.slot].append(
                 {
                     "line_no": dose.line_no,
@@ -369,6 +437,53 @@ def _build_resultado_context(
             [line_res.line for line_res in result.reconciliation.lines]
         )
 
+    empty_schedule_reasons: list[str] = []
+    if not has_scheduled_doses:
+        if prn_items:
+            empty_schedule_reasons.append(
+                "Los medicamentos marcados como «solo si lo necesita» no tienen hora fija."
+            )
+        if unscheduled_review_names:
+            empty_schedule_reasons.append(
+                "Falta una frecuencia reconocible en: "
+                + ", ".join(unscheduled_review_names)
+                + "."
+            )
+        if not empty_schedule_reasons:
+            empty_schedule_reasons.append(
+                "Ningún medicamento tiene una frecuencia con horas fijas."
+            )
+
+    alert_banner_text, alert_banner_major = _build_alert_banner(ddinter_report)
+
+    return {
+        "result": result,
+        "flag_labels": FLAG_LABELS,
+        "slots": slots,
+        "has_scheduled_doses": has_scheduled_doses,
+        "empty_schedule_reasons": empty_schedule_reasons,
+        "prn_items": prn_items,
+        "unscheduled_review_names": unscheduled_review_names,
+        "lines_json": lines_json,
+        "confirmed_json": confirmed_json,
+        "line_index_map": line_index_map,
+        "alert_banner_text": alert_banner_text,
+        "alert_banner_major": alert_banner_major,
+    }
+
+
+def _build_alertas_context(
+    result: pipeline.RunResult,
+    interaction_data: (
+        tuple[
+            interactions.InteractionReport,
+            dict[str, tuple[list[str], fda.LabelInfo | None]],
+            dict[str, tuple[str, str]],
+        ]
+        | None
+    ) = None,
+) -> dict[str, Any]:
+    line_index_map = _line_index_map(result.reconciliation)
     alerts_ctx: list[dict[str, Any]] = []
     unclassified_ctx: list[str] = []
     not_found_labels: list[str] = []
@@ -424,12 +539,6 @@ def _build_resultado_context(
 
     return {
         "result": result,
-        "flag_labels": FLAG_LABELS,
-        "slots": slots,
-        "prn_items": prn_items,
-        "unscheduled_review_names": unscheduled_review_names,
-        "lines_json": lines_json,
-        "line_index_map": line_index_map,
         "alerts": alerts_ctx,
         "unclassified": unclassified_ctx,
         "not_found_labels": not_found_labels,
@@ -548,11 +657,10 @@ async def analizar(
         or result.extraction is None
         or result.reconciliation is None
     ):
-        context = _build_resultado_context(result)
         return templates.TemplateResponse(
             request=request,
             name="resultado.html",
-            context=context,
+            context={"result": result},
         )
 
     items = review.review_items(result.extraction, result.reconciliation)
@@ -584,42 +692,10 @@ async def confirmar(request: Request):
     )
     elapsed_s = _parse_elapsed_s(raw_elapsed_s)
 
-    if (
-        not isinstance(raw_extraction_json, str)
-        or not raw_extraction_json
-        or len(raw_extraction_json) > MAX_EXTRACTION_JSON_CHARS
-    ):
-        error_result = pipeline.RunResult(
-            extraction=None,
-            reconciliation=None,
-            schedule=None,
-            model_used=None,
-            elapsed_s=None,
-            error_message="No se pudieron leer los datos de la fórmula.",
-        )
-        return templates.TemplateResponse(
-            request=request,
-            name="resultado.html",
-            context=_build_resultado_context(error_result),
-            status_code=400,
-        )
-
-    try:
-        extraction = ExtractionResult.model_validate_json(raw_extraction_json)
-    except (ValueError, ValidationError):
-        error_result = pipeline.RunResult(
-            extraction=None,
-            reconciliation=None,
-            schedule=None,
-            model_used=None,
-            elapsed_s=None,
-            error_message="No se pudieron leer los datos de la fórmula.",
-        )
-        return templates.TemplateResponse(
-            request=request,
-            name="resultado.html",
-            context=_build_resultado_context(error_result),
-            status_code=400,
+    extraction = _parse_extraction_json(raw_extraction_json)
+    if extraction is None:
+        return _error_response(
+            request, "No se pudieron leer los datos de la fórmula.", status_code=400
         )
 
     edits: dict[tuple[int, str], str] = {}
@@ -666,6 +742,51 @@ async def confirmar(request: Request):
         _finish_pipeline_sync, edited_extraction, model_used, elapsed_s
     )
 
+    ddinter_report: interactions.InteractionReport | None = None
+    if result.reconciliation is not None:
+        try:
+            ddinter_report = await run_in_threadpool(
+                _check_ddinter_only_sync, result.reconciliation
+            )
+        except Exception as exc:
+            logger.warning("DDInter check failed during /confirmar: %s", exc)
+            ddinter_report = None
+
+    confirmed_json = edited_extraction.model_dump_json()
+    context = _build_horario_context(
+        result, confirmed_json=confirmed_json, ddinter_report=ddinter_report
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="horario.html",
+        context=context,
+    )
+
+
+@app.post("/alertas", response_class=HTMLResponse)
+async def alertas(request: Request):
+    form = await request.form()
+    raw_confirmed_json = form.get("confirmed_json")
+    raw_model_used = form.get("model_used")
+    raw_elapsed_s = form.get("elapsed_s")
+
+    model_used = (
+        raw_model_used.strip()
+        if isinstance(raw_model_used, str) and raw_model_used.strip()
+        else None
+    )
+    elapsed_s = _parse_elapsed_s(raw_elapsed_s)
+
+    extraction = _parse_extraction_json(raw_confirmed_json)
+    if extraction is None:
+        return _error_response(
+            request, "No se pudieron leer los datos de la fórmula.", status_code=400
+        )
+
+    result = await run_in_threadpool(
+        _finish_pipeline_sync, extraction, model_used, elapsed_s
+    )
+
     interaction_data = None
     if result.reconciliation is not None:
         try:
@@ -673,14 +794,75 @@ async def confirmar(request: Request):
                 _check_interactions_sync, result.reconciliation
             )
         except Exception as exc:
-            logger.warning("Interaction check failed during /confirmar: %s", exc)
+            logger.warning("Interaction check failed during /alertas: %s", exc)
             interaction_data = None
 
-    context = _build_resultado_context(result, interaction_data=interaction_data)
+    context = _build_alertas_context(result, interaction_data=interaction_data)
     return templates.TemplateResponse(
         request=request,
-        name="resultado.html",
+        name="alertas.html",
         context=context,
+    )
+
+
+@app.post("/horario.png")
+async def horario_png(request: Request):
+    form = await request.form()
+    raw_confirmed_json = form.get("confirmed_json")
+    raw_size = form.get("size")
+    size_str = raw_size.strip() if isinstance(raw_size, str) and raw_size.strip() else "phone"
+
+    if size_str not in ("phone", "print"):
+        return PlainTextResponse(
+            "El tamaño solicitado no es válido.",
+            status_code=400,
+        )
+    size: Literal["phone", "print"] = "phone" if size_str == "phone" else "print"
+
+    extraction = _parse_extraction_json(raw_confirmed_json)
+    if extraction is None:
+        return PlainTextResponse(
+            "No se pudieron leer los datos de la fórmula.",
+            status_code=400,
+        )
+
+    result = await run_in_threadpool(_finish_pipeline_sync, extraction, None, None)
+
+    alert_tuples: list[tuple[str, str, str]] = []
+    if result.reconciliation is not None:
+        try:
+            ddinter_report = await run_in_threadpool(
+                _check_ddinter_only_sync, result.reconciliation
+            )
+            for alert in ddinter_report.alerts:
+                if alert.level in ("Major", "Moderate"):
+                    alert_tuples.append(
+                        (alert.level_es or alert.level, alert.a.label, alert.b.label)
+                    )
+        except Exception as exc:
+            logger.warning("DDInter check failed during /horario.png: %s", exc)
+
+    lines = (
+        [lr.line for lr in result.reconciliation.lines]
+        if result.reconciliation is not None
+        else list(extraction.prescription_lines)
+    )
+    today_colombia = datetime.now(BOGOTA).date()
+    png_bytes = await run_in_threadpool(
+        schedule_image.render_schedule_png,
+        lines,
+        alert_tuples,
+        today_colombia,
+        size,
+    )
+
+    filename = "mi-horario-telefono.png" if size == "phone" else "mi-horario-a4.png"
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        },
     )
 
 

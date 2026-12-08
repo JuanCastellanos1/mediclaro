@@ -1,3 +1,4 @@
+{% from "_steps.html" import steps %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -14,6 +15,7 @@
   <div class="page">
     <header class="site-header site-header--brand">
       <p class="site-brand">MediClaro</p>
+      {{ steps(1) }}
     </header>
 
     <main class="inicio">
@@ -83,12 +85,6 @@
       <aside class="paper-strip" aria-label="Privacidad de sus fotos">
         <p>MediClaro no guarda sus fotos. Para leerlas se envían a Google Gemini en su versión gratuita, y Google puede usarlas para mejorar sus servicios. Use fórmulas de prueba o tape su nombre y documento antes de tomar la foto.</p>
       </aside>
-
-      <p class="steps-strip mono">
-        <span>1 · Leemos la foto</span>
-        <span>2 · Usted confirma</span>
-        <span>3 · Armamos su pastillero</span>
-      </p>
     </main>
 
     <footer class="site-footer">

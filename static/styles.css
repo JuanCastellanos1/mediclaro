@@ -78,6 +78,121 @@ body {
   color: var(--ink);
 }
 
+/* GOV.UK step-by-step numbered bar (fits 390px in one row) */
+.steps-nav {
+  margin: 0.5rem 0 0.65rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.site-header--brand .steps-nav {
+  margin-bottom: 0;
+  border-bottom: 0;
+  padding-bottom: 0.1rem;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+  flex-wrap: nowrap;
+}
+
+.steps-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.steps-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.steps-item--current {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.steps-item--current .steps-num {
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.steps-item--done {
+  color: var(--ink);
+}
+
+.steps-item--done .steps-num {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.steps-item--future {
+  color: var(--muted);
+}
+
+.steps-item--future .steps-num {
+  border-color: var(--muted);
+  color: var(--muted);
+}
+
+.steps-check {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* On phones the four labels do not fit with breathing room: finished steps
+   keep their number and check, and the word stays for screen readers only. */
+@media (max-width: 420px) {
+  .steps-item--done .steps-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+.back-row {
+  margin: 0.25rem 0 0.35rem;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.25rem 0.5rem 0.25rem 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--cobalt);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 .site-header h1,
 .lead {
   margin: 0;
@@ -231,6 +346,7 @@ body {
   font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.01em;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -238,6 +354,113 @@ body {
   background-color: var(--rule);
   color: var(--ink);
   cursor: wait;
+}
+
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3.1rem;
+  padding: 0.7rem 1.15rem;
+  border: 1px solid var(--ink);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link-button {
+  text-align: center;
+}
+
+.horario-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.action-form {
+  margin: 0;
+}
+
+.finish-actions {
+  margin-top: 0.5rem;
+}
+
+/* Alert banner on Horario screen */
+.alert-banner {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--ink);
+  border-left: 4px solid var(--stamp-red);
+  background-color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.alert-banner--major {
+  border-color: var(--stamp-red);
+  border-left-width: 6px;
+}
+
+.alert-banner-text {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.inline-alert-form {
+  margin: 0;
+}
+
+.banner-link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--cobalt);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* Empty states */
+.empty-state,
+.empty-schedule {
+  padding: 1rem;
+  border: 1px solid var(--ink);
+  background-color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.empty-state-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.empty-state-help {
+  margin: 0;
+  color: var(--muted);
+}
+
+.empty-reasons {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--ink);
 }
 
 /* Leyendo state panel */
@@ -330,17 +553,6 @@ body {
 
 .paper-strip p {
   margin: 0;
-}
-
-.steps-strip {
-  margin: 0;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--rule);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.1rem;
-  font-size: 0.875rem;
-  color: var(--muted);
 }
 
 .error-box {
@@ -700,10 +912,6 @@ mark.needs-check {
   margin-top: 0.5rem;
 }
 
-.empty-formula {
-  margin: 0;
-}
-
 .review-bar {
   position: sticky;
   bottom: 0;
@@ -741,7 +949,7 @@ mark.needs-check {
   cursor: not-allowed;
 }
 
-/* Confirmed formula list on resultado.html */
+/* Confirmed formula list on horario.html */
 .confirmed-list {
   list-style: none;
   margin: 0;
@@ -1061,10 +1269,6 @@ mark.needs-check {
   padding: 0.75rem 1rem;
   border: 1px solid var(--stamp-red);
   font-size: 0.9375rem;
-}
-
-.calendar-form {
-  margin-top: 0.5rem;
 }
 
 /* Interaction alerts (pharmacy-label cards) */

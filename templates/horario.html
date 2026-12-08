@@ -1,0 +1,243 @@
+{% from "_macros.html" import med_glyph %}
+{% from "_steps.html" import steps %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Su horario — MediClaro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/horario.js" defer></script>
+</head>
+<body>
+  <div class="page page--results">
+    <header class="site-header">
+      {{ steps(3) }}
+      <div class="back-row">
+        <button type="button" class="back-link" data-back="1">← Atrás</button>
+        <noscript><a class="back-link" href="/">← Atrás</a></noscript>
+      </div>
+      <h1>Su horario</h1>
+      {% if result.model_used or result.elapsed_s is not none %}
+      <!-- model: {{ result.model_used or '' }}{% if result.model_used and result.elapsed_s is not none %} · {% endif %}{% if result.elapsed_s is not none %}{{ "%.1f"|format(result.elapsed_s) }} s{% endif %} -->
+      {% endif %}
+    </header>
+
+    <main class="results-main">
+      {% if alert_banner_text %}
+      <section class="alert-banner{% if alert_banner_major %} alert-banner--major{% endif %}" role="alert">
+        <p class="alert-banner-text">{{ alert_banner_text }}</p>
+        <form class="inline-alert-form" method="post" action="/alertas">
+          <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
+          <input type="hidden" name="model_used" value="{{ result.model_used or '' }}">
+          <input type="hidden" name="elapsed_s" value="{{ result.elapsed_s if result.elapsed_s is not none else '' }}">
+          <button type="submit" class="banner-link-button">Ver alertas en el paso 4</button>
+        </form>
+      </section>
+      {% endif %}
+
+      <section class="results-section" aria-labelledby="heading-confirmada">
+        <h2 id="heading-confirmada">Su fórmula confirmada</h2>
+        {% if result.reconciliation and result.reconciliation.lines %}
+        <ul class="confirmed-list">
+          {% for lr in result.reconciliation.lines %}
+          {% set line = lr.line %}
+          {% set med_name = line.name_as_written.value or line.active_ingredient.value or ("Línea " ~ line.line_no) %}
+          <li class="confirmed-item">
+            <div class="confirmed-header">
+              <div class="confirmed-title">
+                {{ med_glyph(line_index_map.get(line.line_no, loop.index0), 24) }}
+                <strong class="confirmed-name">{{ med_name }}</strong>
+              </div>
+              {% if lr.cum is not none %}
+              <span class="stamp stamp--verified stamp--compact">VERIFICADO INVIMA</span>
+              {% else %}
+              <span class="stamp stamp--unverified stamp--compact">NO VERIFICADO</span>
+              {% endif %}
+            </div>
+            <p class="confirmed-meta mono">
+              {% if line.strength.value %}{{ line.strength.value }}{% endif %}
+              {% if line.strength.value and (line.dose.value or line.frequency.value) %} · {% endif %}
+              {% if line.dose.value %}{{ line.dose.value }}{% endif %}
+              {% if line.dose.value and line.frequency.value %} · {% endif %}
+              {% if line.frequency.value %}{{ line.frequency.value }}{% endif %}
+              {% if line.duration.value %} · {{ line.duration.value }}{% endif %}
+            </p>
+            {% if line.instructions.value %}
+            <p class="confirmed-instructions">{{ line.instructions.value }}</p>
+            {% endif %}
+            {% set extra_flags = [] %}
+            {% for flag in lr.flags %}
+              {% if flag != "NOT_VERIFIED" and flag != "NEEDS_REVIEW" %}
+                {% set _ = extra_flags.append(flag) %}
+              {% endif %}
+            {% endfor %}
+            {% if extra_flags %}
+            <ul class="flag-list">
+              {% for flag in extra_flags %}
+              <li class="flag flag--warn">
+                <span class="flag-marker" aria-hidden="true">[!]</span>
+                {{ flag_labels.get(flag, flag) }}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No se encontraron líneas de medicamentos en las imágenes.</p>
+        {% endif %}
+      </section>
+
+      {% if result.reconciliation and result.reconciliation.extra_boxes %}
+      <section class="results-section" aria-labelledby="heading-extra-boxes">
+        <h2 id="heading-extra-boxes">Cajas adicionales</h2>
+        <ul class="extra-boxes-list">
+          {% for box_res in result.reconciliation.extra_boxes %}
+          <li class="extra-box-item">
+            <div class="extra-box-title">
+              <strong>
+                {{ box_res.box.brand_name.value or box_res.box.active_ingredient.value or ("Caja " ~ (box_res.box.image_index + 1)) }}
+              </strong>
+              {% if box_res.box.strength.value %}
+              <span class="mono">{{ box_res.box.strength.value }}</span>
+              {% endif %}
+            </div>
+            <ul class="flag-list">
+              {% if box_res.cum is not none %}
+              <li class="flag flag--ok">VERIFICADO INVIMA</li>
+              {% endif %}
+              {% for flag in box_res.flags %}
+              <li class="flag flag--warn"><span class="flag-marker" aria-hidden="true">[!]</span> {{ flag_labels.get(flag, flag) }}</li>
+              {% endfor %}
+            </ul>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      <section class="results-section" aria-labelledby="heading-pastillero">
+        <h2 id="heading-pastillero">Pastillero de hoy</h2>
+        {% if has_scheduled_doses %}
+        <div class="pastillero">
+          {% for slot in slots %}
+          <section class="slot-section" aria-labelledby="slot-{{ slot.key }}">
+            <h3 class="slot-lid mono" id="slot-{{ slot.key }}">{{ slot.label }}</h3>
+            <div class="slot-well">
+              {% if slot.doses %}
+              <ul class="dose-list">
+                {% for dose in slot.doses %}
+                <li class="dose-item">
+                  <button type="button" class="dose-toggle" aria-pressed="false">
+                    <span class="dose-top">
+                      {{ med_glyph(line_index_map.get(dose.line_no, 0), 22) }}
+                      <span class="dose-time mono">{{ dose.time_str }}</span>
+                    </span>
+                    <span class="dose-name">{{ dose.name }}</span>
+                    {% if dose.dose_text %}
+                    <span class="dose-amount mono">{{ dose.dose_text }}</span>
+                    {% endif %}
+                    {% if dose.tags %}
+                    <span class="dose-tags">({{ dose.tags | join(", ") }})</span>
+                    {% endif %}
+                    <span class="dose-taken-badge mono" aria-hidden="true">✓ tomada</span>
+                  </button>
+                </li>
+                {% endfor %}
+              </ul>
+              {% else %}
+              <p class="slot-empty">Vacío</p>
+              {% endif %}
+            </div>
+          </section>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-schedule">
+          <p class="empty-state-title">Todavía no hay tomas programadas.</p>
+          {% if empty_schedule_reasons %}
+          <ul class="empty-reasons">
+            {% for reason in empty_schedule_reasons %}
+            <li>{{ reason }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {% if prn_items %}
+        <section class="prn-section" aria-labelledby="heading-prn">
+          <h3 id="heading-prn">Solo si lo necesita</h3>
+          <ul class="dose-list">
+            {% for item in prn_items %}
+            <li class="dose-item dose-item--prn">
+              {{ med_glyph(line_index_map.get(item.line_no, 0), 22) }}
+              <span class="dose-name">{{ item.name }}</span>
+              {% if item.tags %}
+              <span class="dose-tags">({{ item.tags | join(", ") }})</span>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
+        {% if unscheduled_review_names %}
+        <p class="review-note">
+          Estos medicamentos no se programaron hasta que usted confirme los datos: {{ unscheduled_review_names | join(", ") }}.
+        </p>
+        {% endif %}
+      </section>
+
+      <section class="results-section" aria-labelledby="heading-guardar">
+        <h2 id="heading-guardar">Guardar o imprimir su horario</h2>
+        <div class="horario-actions">
+          <form class="action-form" id="download-phone-form" method="post" action="/horario.png">
+            <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
+            <input type="hidden" name="size" value="phone">
+            <button class="submit-button" type="submit">
+              Descargar mi horario
+            </button>
+          </form>
+
+          <form class="action-form" method="post" action="/horario.png">
+            <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
+            <input type="hidden" name="size" value="print">
+            <button class="secondary-button" type="submit">
+              Versión para imprimir (A4)
+            </button>
+          </form>
+
+          {% if lines_json %}
+          <form class="action-form calendar-form" method="post" action="/calendario.ics">
+            <input type="hidden" name="lines_json" value="{{ lines_json }}">
+            <button class="secondary-button" type="submit">
+              Agregar al calendario (.ics)
+            </button>
+          </form>
+          {% endif %}
+
+          <form class="action-form" method="post" action="/alertas">
+            <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
+            <input type="hidden" name="model_used" value="{{ result.model_used or '' }}">
+            <input type="hidden" name="elapsed_s" value="{{ result.elapsed_s if result.elapsed_s is not none else '' }}">
+            <button class="secondary-button" type="submit">
+              Ver alertas (paso 4)
+            </button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer site-footer--split">
+      <p>Información, no consejo médico.</p>
+      <p><a class="action-link" href="/">Nueva fórmula</a></p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -13,7 +13,7 @@
   var previewUrl = null;
   var stepTimer = null;
 
-  var readingSteps = [
+  var baseReadingSteps = [
     "Leyendo nombres…",
     "Leyendo concentraciones…",
     "Leyendo frecuencias…",
@@ -35,6 +35,22 @@
     line.className = "reading-line";
     line.textContent = text;
     statusEl.appendChild(line);
+  }
+
+  function buildReadingSteps() {
+    var boxCount = cajasInput && cajasInput.files ? cajasInput.files.length : 0;
+    var totalPhotos = 1 + boxCount;
+    if (totalPhotos <= 1) {
+      return baseReadingSteps.slice();
+    }
+    var steps = [];
+    for (var p = 1; p <= totalPhotos; p++) {
+      steps.push("Leyendo la fórmula… " + p + " de " + totalPhotos + " fotos");
+    }
+    for (var s = 0; s < baseReadingSteps.length; s++) {
+      steps.push(baseReadingSteps[s]);
+    }
+    return steps;
   }
 
   if (formulaInput && formulaFeedback) {
@@ -101,6 +117,7 @@
         stepTimer = null;
       }
 
+      var readingSteps = buildReadingSteps();
       statusEl.textContent = "";
       var idx = 0;
       appendReadingLine(readingSteps[idx]);

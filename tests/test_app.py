@@ -159,7 +159,7 @@ def _make_tmp_ddinter_db(tmp_path: Path) -> Path:
 def test_index_returns_200_and_contains_prompt():
     response = client.get("/")
     assert response.status_code == 200
-    assert "Toma una foto" in response.text
+    assert "Tome una foto" in response.text
     assert 'aria-current="step"' in response.text
 
 

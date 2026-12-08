@@ -1389,6 +1389,27 @@ mark.needs-check {
   font-family: var(--font-mono);
   font-size: 0.875rem;
   font-weight: 600;
+  color: var(--cobalt);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  list-style: none;
+}
+
+/* display:flex drops the native disclosure triangle: draw one so it reads as
+   something that opens. */
+.alert-quotes summary::-webkit-details-marker {
+  display: none;
+}
+
+.alert-quotes summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.1em;
+  text-decoration: none;
+}
+
+details.alert-quotes[open] > summary::before {
+  content: "▾";
 }
 
 .alert-quotes blockquote {

@@ -27,14 +27,17 @@ Return only the structured result.
 
 User message: all images as base64 image blocks, then the text "Imagen 0..N".
 
-API (checked against the Anthropic Python SDK docs on 2026-12-08):
-- Model `claude-opus-5-5`; `output_config={"effort": "high"}`. Thinking cannot be disabled on Opus 5.5; do not send `thinking` disabled, `temperature` or `top_p`.
-- Structured output: `client.beta.messages.parse(..., output_format=ExtractionResult)` → `response.parsed_output`.
-- Server-side fallbacks: `betas=["server-side-fallback-2026-07-01"]`, `fallbacks="default"` (beta endpoint, hence `client.beta.messages`).
-- `max_tokens=16000`. Client: `anthropic.Anthropic()` (reads ANTHROPIC_API_KEY or an `ant auth login` profile; load `.env` with python-dotenv if present).
-- Check `stop_reason` before reading output. If `"refusal"`: user sees "No pudimos leer esta imagen, intente de nuevo" and the code logs `response.stop_details.category`.
+API (switched 2026-12-08 at juan's request: Gemini API FREE tier, no paid keys; checked against the google-genai docs):
+- SDK `google-genai`; `client = genai.Client()` reads `GEMINI_API_KEY` (load `mediclaro/.env` with python-dotenv; .env is gitignored).
+- Model: free-tier multimodal Flash, default `gemini-3.8-flash` (confirm with `client.models.list()`; overridable via env `MEDICLARO_MODEL`). Comparison row in the eval: the current Gemini 3.5 Flash-Lite ID. Never Gemini 4 Carbon/Argon or 3.1 Pro Preview (paid, limit 0 on free tier).
+- Call: `client.models.generate_content(model=..., contents=[types.Part.from_bytes(data=..., mime_type=...) for each image] + ["Imagen 0..N"], config=types.GenerateContentConfig(system_instruction=<prompt above>, response_mime_type="application/json", response_schema=ExtractionResult))`. Validate with `ExtractionResult.model_validate_json(response.text)` (do not trust `response.parsed` blindly).
+- Errors: `google.genai.errors.APIError` (`e.code`). On 429/503 retry with exponential backoff (2, 4, 8, 16 s, max 4 tries); free tier is roughly 10 RPM. If the primary model still fails with 503, try the fallback chain `gemini-3.7-flash`, then `gemini-3.5-flash` (all free tier; verified in `models.list()` on 2026-12-08, when 3.8 Flash returned 503 high demand). Record which model answered.
+- If the response is blocked (no text, or `candidates[0].finish_reason` is SAFETY/RECITATION/PROHIBITED_CONTENT, or `prompt_feedback.block_reason` set) or fails validation: user sees "No pudimos leer esta imagen, intente de nuevo" and the code logs the reason.
+- Privacy: free-tier inputs may be used by Google to improve products. Use only synthetic prescriptions and juan's own pill-box photos; never real patient data. Images are never stored by MediClaro.
 
 ## 3. Explanation call (call 2)
+
+Same client/model as section 2 (`system_instruction` + `response_schema` = list of the output objects).
 
 System prompt (verbatim):
 
@@ -73,6 +76,16 @@ Must pass all 15. Default wake 06:00; times shift with wake time; anything else 
 | en ayunas | 06:00 (tag ayunas) |
 | antes de dormir | 21:00 |
 | cada 6 horas | 06:00, 12:00, 18:00, 00:00 |
+
+## 5b. Source data as found (2026-12-08)
+
+**INVIMA CUM** (`https://www.datos.gov.co/resource/i7cb-raxc.json` / `.csv`, Socrata): 156,281 rows. One row per active ingredient per CUM presentation (a combo product has several rows with the same `expediente` + `consecutivocum`). Columns: expediente, producto, titular, registrosanitario, fechaexpedicion, fechavencimiento, estadoregistro, expedientecum, consecutivocum, cantidadcum, descripcioncomercial, estadocum, fechaactivo, fechainactivo, muestramedica, unidad, atc, descripcionatc, viaadministracion, concentracion, principioactivo, unidadmedida, cantidad, unidadreferencia, formafarmaceutica, nombrerol, tiporol, modalidad, ium. Note the CUM includes inactive presentations (`estadocum` = Inactivo); keep them but prefer Activo when matching. Strength = `cantidad` + `unidadmedida`; `principioactivo` is upper case and may carry the salt ("TRIMEBUTINA MALEATO"); `atc` gives the bridge to DDInter. Optional columns are absent from a JSON row when empty, so use the CSV export or `$select` to get a stable header.
+
+**OTC list** (`xzwx-qpja`): 997 rows, columns principioactivo, formafarmaceutica.
+
+**DDInter 2.0** bulk files: `https://ddinter2.scbdd.com/static/media/download/ddinter_downloads_code_<L>.csv` for L in A B C D G H J L M N P R S V (the download page only links 8 of them, but all 14 return 200). Columns: `DDInterID_A, Drug_A, DDInterID_B, Drug_B, Level`. Levels: Major, Moderate, Minor, Unknown. The same pair appears in several letter files: dedupe on the unordered ID pair. Drug names are English INN ("Warfarin", "Ibuprofen"). License CC BY-NC-SA 4.0: credit DDInter on the Alertas screen.
+
+**Gap:** the bulk CSVs have NO description or management text, only the level. Section 3 assumes "the record's description". Decision for G8: for the few pairs a user actually has, fetch the interaction page on the DDInter site once (`/server/interact/<interaction_id>/`) and cache the description in SQLite; if that fails, call 2 gets only drug names + level and must say only "DDInter clasifica esta combinación como GRAVE/MODERADA/LEVE" plus the pharmacist sentence (no mechanism text). Never let call 2 describe effects without a source description.
 
 ## 6. Interaction test cases (must all alert)
 

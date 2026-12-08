@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediClaro</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <h1>MediClaro</h1>
+    </header>
+
+    <main class="inicio">
+      <p class="lead">Toma una foto de la fórmula y de las cajas</p>
+
+      <div class="capture-actions">
+        <label class="capture-button capture-button--primary">
+          <span>Foto de la fórmula</span>
+          <input
+            class="visually-hidden"
+            type="file"
+            name="prescription"
+            accept="image/*"
+            capture="environment"
+          >
+        </label>
+
+        <label class="capture-button">
+          <span>Fotos de las cajas</span>
+          <input
+            class="visually-hidden"
+            type="file"
+            name="boxes"
+            accept="image/*"
+            capture="environment"
+            multiple
+          >
+        </label>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p>Información, no consejo médico.</p>
+    </footer>
+  </div>
+</body>
+</html>

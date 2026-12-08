@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+google-genai
+pydantic>=2
+rapidfuzz
+ics
+python-multipart
+python-dotenv
+jinja2
+pytest
+httpx

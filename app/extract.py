@@ -32,10 +32,13 @@ SYSTEM_PROMPT = (
     "Return only the structured result."
 )
 
-# 3.8 and 3.7 returned 503 all night on 2026-12-08;
-# 3.5 Flash answered every time, so it leads the chain until that changes.
-DEFAULT_MODEL = os.environ.get("MEDICLARO_MODEL", "gemini-3.5-flash")
+# Demo order (juan, 2026-12-08): 3.8 Flash when it answers (best reads; it often
+# returns 503 on the free tier), then 3.6 Flash, then 3.5 Flash Lite as the
+# workhorse (500 requests/day). "gemini-3.5-flash" is billed against the 3.6 Flash
+# quota, so it is not listed separately. Limits live in app/quota.MODEL_LIMITS.
+DEFAULT_MODEL = os.environ.get("MEDICLARO_MODEL", "gemini-3.8-flash")
 FALLBACK_MODELS = [
+    "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-2.5-flash",
@@ -48,6 +51,9 @@ QUOTA_EXHAUSTED_MESSAGE = (
 
 _MAX_IMAGES = 10
 _MAX_ATTEMPTS = 4
+# An overloaded model (500/503) gets one retry, then the next model is tried:
+# every attempt counts against a 20-a-day free quota.
+_MAX_ATTEMPTS_OVERLOADED = 2
 _RETRY_DELAYS = (2, 4, 8)
 _RETRYABLE_CODES = frozenset({429, 500, 503})
 _BLOCKED_FINISH_REASONS = frozenset(
@@ -316,6 +322,7 @@ def extract(
                 break
 
             tried_any = True
+            tracker.wait_for_rpm(current_model, sleep)
             logger.info(
                 "Calling Gemini extraction model=%s attempt=%d/%d images=%d",
                 current_model,
@@ -354,7 +361,10 @@ def extract(
                 if code in _RETRYABLE_CODES:
                     last_code = code
                     last_exc = exc
-                    if attempt < _MAX_ATTEMPTS and tracker.is_available(
+                    max_attempts = (
+                        _MAX_ATTEMPTS if code == 429 else _MAX_ATTEMPTS_OVERLOADED
+                    )
+                    if attempt < max_attempts and tracker.is_available(
                         current_model, reserve
                     ):
                         delay = _RETRY_DELAYS[attempt - 1]

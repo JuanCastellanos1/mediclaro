@@ -4,6 +4,8 @@ import json
 import os
 import tempfile
 import threading
+import time
+from collections import deque
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -11,6 +13,16 @@ from typing import Any
 
 QUOTA_PATH = Path(__file__).resolve().parent.parent / "data" / "quota.json"
 DAILY_LIMIT = int(os.environ.get("MEDICLARO_DAILY_LIMIT") or "20")
+DEFAULT_RPM = 5
+
+# Free-tier limits from juan's AI Studio rate-limit page (2026-12-08):
+# model id -> (requests per minute, requests per day). Models not listed use
+# DEFAULT_RPM / DAILY_LIMIT, the strictest free-tier values seen.
+MODEL_LIMITS: dict[str, tuple[int, int]] = {
+    "gemini-3.8-flash": (5, 20),
+    "gemini-3.6-flash": (5, 20),
+    "gemini-3.5-flash-lite": (15, 500),
+}
 
 _PST = timezone(timedelta(hours=-8))
 _PDT = timezone(timedelta(hours=-7))
@@ -56,12 +68,16 @@ class QuotaTracker:
     def __init__(
         self,
         path: str | os.PathLike[str] = QUOTA_PATH,
-        limit: int = DAILY_LIMIT,
+        limit: int | None = None,
         *,
         day_fn: Callable[[], str] | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.path = Path(path)
-        self.limit = int(limit)
+        # An explicit limit overrides MODEL_LIMITS for every model (used by tests).
+        self.limit = None if limit is None else int(limit)
+        self._clock = clock
+        self._recent: dict[str, deque[float]] = {}
         self._day_fn = day_fn
         self._lock = threading.Lock()
         self._state: dict[str, Any] = self._load_unlocked()
@@ -131,6 +147,34 @@ class QuotaTracker:
                 except OSError:
                     pass
 
+    def daily_limit(self, model: str) -> int:
+        if self.limit is not None:
+            return self.limit
+        return MODEL_LIMITS.get(model, (DEFAULT_RPM, DAILY_LIMIT))[1]
+
+    def rpm(self, model: str) -> int:
+        return MODEL_LIMITS.get(model, (DEFAULT_RPM, DAILY_LIMIT))[0]
+
+    def wait_for_rpm(self, model: str, sleep: Callable[[float], None] = time.sleep) -> float:
+        """Sleep, if needed, so this process stays under the model's per-minute limit.
+
+        Returns the seconds slept. Counts only this process's calls; the daily
+        count is the shared one.
+        """
+        with self._lock:
+            now = self._clock()
+            recent = self._recent.setdefault(model, deque())
+            while recent and now - recent[0] >= 60:
+                recent.popleft()
+            wait = 0.0
+            if len(recent) >= self.rpm(model):
+                wait = 60 - (now - recent[0]) + 0.5
+                recent.popleft()
+            recent.append(now + wait)
+        if wait > 0:
+            sleep(wait)
+        return wait
+
     def used(self, model: str) -> int:
         with self._lock:
             self._ensure_today_unlocked()
@@ -141,7 +185,7 @@ class QuotaTracker:
             self._ensure_today_unlocked()
             if self._state["exhausted"].get(model):
                 return 0
-            return max(0, self.limit - int(self._state["used"].get(model, 0)))
+            return max(0, self.daily_limit(model) - int(self._state["used"].get(model, 0)))
 
     def record(self, model: str) -> int:
         with self._lock:
@@ -162,5 +206,5 @@ class QuotaTracker:
             self._ensure_today_unlocked()
             if self._state["exhausted"].get(model):
                 return False
-            rem = max(0, self.limit - int(self._state["used"].get(model, 0)))
+            rem = max(0, self.daily_limit(model) - int(self._state["used"].get(model, 0)))
             return rem > reserve

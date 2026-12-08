@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -183,15 +185,13 @@ def test_unreadable_field_with_value_is_forced_to_none(
     assert dose.value is None
 
 
-def test_503_four_times_falls_back_to_next_model_with_backoff(
+def test_503_retried_once_then_falls_back_to_next_model(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.8-flash")
     client = FakeClient(
         [
-            _make_api_error(503),
-            _make_api_error(503),
             _make_api_error(503),
             _make_api_error(503),
             _make_response(_valid_payload()),
@@ -208,17 +208,20 @@ def test_503_four_times_falls_back_to_next_model_with_backoff(
     )
 
     assert isinstance(result, ExtractionResult)
-    assert model_used == "gemini-3.5-flash-lite"
-    assert sleeps == [2, 4, 8]
+    assert model_used == "gemini-3.6-flash"
+    assert sleeps == [2]
     assert client.called_models == [
-        "gemini-3.5-flash",
-        "gemini-3.5-flash",
-        "gemini-3.5-flash",
-        "gemini-3.5-flash",
-        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
     ]
-    assert quota.used("gemini-3.5-flash") == 4
-    assert quota.used("gemini-3.5-flash-lite") == 1
+    assert quota.used("gemini-3.8-flash") == 2
+    assert quota.used("gemini-3.6-flash") == 1
+
+
+def test_fallback_chain_is_demo_order() -> None:
+    chain = extract_mod._build_model_chain("gemini-3.8-flash")
+    assert chain[:3] == ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
 
 
 def test_finish_reason_safety_raises_extraction_error(tmp_path: Path) -> None:
@@ -353,7 +356,7 @@ def test_per_day_429_marks_exhausted_and_rotates_without_sleeping(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.6-flash")
     client = FakeClient(
         [
             _make_api_error(
@@ -381,9 +384,9 @@ def test_per_day_429_marks_exhausted_and_rotates_without_sleeping(
     assert isinstance(result, ExtractionResult)
     assert model_used == "gemini-3.5-flash-lite"
     assert sleeps == []
-    assert client.called_models == ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
-    assert quota.is_available("gemini-3.5-flash") is False
-    assert quota.used("gemini-3.5-flash") == 1
+    assert client.called_models == ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+    assert quota.is_available("gemini-3.6-flash") is False
+    assert quota.used("gemini-3.6-flash") == 1
     assert quota.used("gemini-3.5-flash-lite") == 1
 
 
@@ -391,9 +394,9 @@ def test_exhausted_first_model_is_never_called(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.6-flash")
     quota = _make_quota(tmp_path)
-    quota.mark_exhausted("gemini-3.5-flash")
+    quota.mark_exhausted("gemini-3.6-flash")
     client = FakeClient([_make_response(_valid_payload())])
     sleeps: list[float] = []
 
@@ -414,10 +417,10 @@ def test_all_models_unavailable_raises_quota_exhausted(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.5-flash")
+    monkeypatch.setattr(extract_mod, "DEFAULT_MODEL", "gemini-3.6-flash")
     quota = _make_quota(tmp_path)
     for model_name in [
-        "gemini-3.5-flash",
+        "gemini-3.6-flash",
         "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite",
         "gemini-2.5-flash",

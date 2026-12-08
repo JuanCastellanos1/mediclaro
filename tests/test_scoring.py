@@ -350,4 +350,4 @@ def test_extract_fallback_models_empty_only_tries_given_model(
         )
 
     assert exc_info.value.reason == "api_error_503"
-    assert called == ["gemini-3.5-flash-lite"] * 4
+    assert called == ["gemini-3.5-flash-lite"] * 2  # one retry on 503, then give up

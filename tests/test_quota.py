@@ -142,3 +142,33 @@ def test_corrupt_file_recovery(tmp_path: Path, bad_content: str) -> None:
     saved = json.loads(qpath.read_text(encoding="utf-8"))
     assert saved["day"] == "2026-12-08"
     assert saved["used"]["gemini-3.5-flash"] == 1
+
+
+def test_per_model_daily_limits_from_table(tmp_path):
+    tracker = QuotaTracker(path=tmp_path / "q.json", day_fn=lambda: "2026-12-08")
+    assert tracker.daily_limit("gemini-3.5-flash-lite") == 500
+    assert tracker.daily_limit("gemini-3.8-flash") == 20
+    assert tracker.daily_limit("gemini-unknown") == 20
+    assert tracker.rpm("gemini-3.5-flash-lite") == 15
+    assert tracker.remaining("gemini-3.5-flash-lite") == 500
+
+
+def test_explicit_limit_overrides_table(tmp_path):
+    tracker = QuotaTracker(path=tmp_path / "q.json", limit=3, day_fn=lambda: "2026-12-08")
+    assert tracker.daily_limit("gemini-3.5-flash-lite") == 3
+
+
+def test_wait_for_rpm_sleeps_after_limit_in_a_minute(tmp_path):
+    now = {"t": 1000.0}
+    tracker = QuotaTracker(
+        path=tmp_path / "q.json", day_fn=lambda: "2026-12-08", clock=lambda: now["t"]
+    )
+    sleeps = []
+    for _ in range(5):
+        assert tracker.wait_for_rpm("gemini-3.8-flash", sleeps.append) == 0
+        now["t"] += 1
+    waited = tracker.wait_for_rpm("gemini-3.8-flash", sleeps.append)
+    assert waited == pytest.approx(55.5)
+    assert sleeps == [pytest.approx(55.5)]
+    now["t"] += 120
+    assert tracker.wait_for_rpm("gemini-3.8-flash", sleeps.append) == 0

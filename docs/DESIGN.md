@@ -39,3 +39,13 @@ Footer everywhere: "Información, no consejo médico."
 
 ## AVOID
 Purple/blue gradients, sparkle/robot icons, emoji icons, glass cards, rounded-2xl shadow card grids, "Powered by AI" hero, stock doctor photos, Inter-only type, centered hero with three feature cards.
+
+## Round 2 (juan, 2026-12-08): downloadable schedule image + "don't get lost" flow
+
+### References (researched 2026-12-08)
+- **AHRQ Pill Card / "My Medicines List"** ([current guide](https://www.ahrq.gov/health-literacy/improve/pharmacy/medicine-list.html), [Spanish version](https://www.ahrq.gov/es/health-literacy/improve/pharmacy/medicine-list.html), [archived pill card guide](https://webarchive.library.unt.edu/web/20120916234217/http://www.ahrq.gov/qual/pillcard/pillcard.htm)): a US public-domain health-literacy tool. One row per medicine, four time-of-day columns with pictures (morning, afternoon, evening, night/bedtime), the amount written in the cell ("½ pill", "1 pill"); "as needed" medicines are left off the grid because they have no fixed time. → our schedule image copies this structure: rows = medicines (glyph + ring + name + strength), columns Mañana / Mediodía / Tarde / Noche with drawn icons, cell = dose text, PRN in a separate strip under the grid.
+- **GOV.UK step by step navigation** ([pattern](https://design-system.service.gov.uk/patterns/step-by-step-navigation), [GDS blog](https://gds.blog.gov.uk/2018/10/17/building-a-better-gov-uk-step-by-step/)): numbered steps in a fixed order for a journey with a clear start and end, tested with people with low digital literacy. → a numbered step bar on every screen: 1 Fotos · 2 Revisar · 3 Horario · 4 Alertas; the current step marked by weight + ring, not color alone; one primary button per screen with a plain verb; a visible "Atrás".
+
+### Decisions
+- Horario and Alertas become separate screens (one thing per page). The DDInter check (local, instant) still runs when the user confirms, so the Horario screen shows a banner if a GRAVE/MODERADA pair exists ("Hay 1 alerta GRAVE. Véala en el paso 4."), so nobody downloads a schedule without seeing it. openFDA + the Gemini rewrite run only on the Alertas screen.
+- The schedule image is drawn by code (Pillow), never by AI: only confirmed, scheduled lines; deterministic for the same input.

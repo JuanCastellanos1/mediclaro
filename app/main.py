@@ -66,7 +66,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 # Routes that spend Gemini quota, and their rate-limit bucket (app/ratelimit.py).
-_LIMITED_ROUTES = {"/analizar": "scan", "/alertas": "alerts"}
+_LIMITED_ROUTES = {"/analizar": "scan", "/ejemplo": "scan", "/alertas": "alerts"}
 
 
 @app.middleware("http")
@@ -673,6 +673,26 @@ async def analizar(
             status_code=400,
         )
 
+    return await _analyze_files(request, raw_files)
+
+
+# The sample set behind "Probar con un ejemplo": fictional images from samples/,
+# a prescription with warfarina + ibuprofeno and two boxes (a GRAVE alert).
+SAMPLES_DIR = BASE_DIR / "samples"
+EXAMPLE_FILES: tuple[str, ...] = (
+    "2-formula-warfarina-ibuprofeno-omeprazol.jpg",
+    "2-caja-motrin-ibuprofeno-400.jpg",
+    "2-caja-ulcepar-omeprazol-20.jpg",
+)
+
+
+@app.post("/ejemplo", response_class=HTMLResponse)
+async def ejemplo(request: Request):
+    raw_files = [(name, (SAMPLES_DIR / name).read_bytes()) for name in EXAMPLE_FILES]
+    return await _analyze_files(request, raw_files)
+
+
+async def _analyze_files(request: Request, raw_files: list[tuple[str, bytes]]):
     prepared_images: list[ImageInput] = []
     for filename, data in raw_files:
         try:

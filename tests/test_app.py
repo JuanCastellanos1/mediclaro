@@ -10,6 +10,7 @@ import pytest
 from app import db as app_db
 from app import explain as app_explain
 from app import fda as app_fda
+from app import main as app_main
 from app import pipeline as app_pipeline
 from app.main import app
 from app.schemas import ExtractionResult, FieldValue
@@ -223,6 +224,32 @@ def test_analizar_with_png_returns_200_and_revisar(tmp_path, monkeypatch):
         "Faltan 0 por revisar" in response.text
         or "Todo revisado" in response.text
     )
+
+
+def test_ejemplo_sends_the_bundled_sample_images(tmp_path, monkeypatch):
+    db_file = _make_tmp_cum_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    seen: list[int] = []
+    expected = ExtractionResult.model_validate(_sample_extraction_dict())
+
+    def fake_extract(images):
+        seen.append(len(images))
+        return expected, "gemini-fake-flash"
+
+    monkeypatch.setattr(app_pipeline, "extract", fake_extract)
+
+    response = client.post("/ejemplo")
+    assert response.status_code == 200
+    assert "Revisar su fórmula" in response.text
+    assert seen == [len(app_main.EXAMPLE_FILES)]
+
+
+def test_index_offers_the_example():
+    response = client.get("/")
+    assert 'action="/ejemplo"' in response.text
+    assert "Probar con un ejemplo" in response.text
 
 
 def test_analizar_empty_lines_shows_empty_state(tmp_path, monkeypatch):

@@ -73,7 +73,9 @@ _LIMITED_ROUTES = {"/analizar": "scan", "/alertas": "alerts"}
 async def limit_quota_routes(request: Request, call_next):
     bucket = _LIMITED_ROUTES.get(request.url.path) if request.method == "POST" else None
     if bucket is not None:
-        client = ratelimit.client_address(
+        edge_header = ratelimit.client_ip_header()
+        edge_ip = request.headers.get(edge_header, "").strip() if edge_header else ""
+        client = edge_ip or ratelimit.client_address(
             request.client.host if request.client else None,
             request.headers.get("x-forwarded-for"),
             ratelimit.trusted_proxies(),

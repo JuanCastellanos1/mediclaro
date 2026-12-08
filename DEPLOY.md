@@ -28,6 +28,7 @@ The free service sleeps after 15 idle minutes; the next visit wakes it in about 
 | `GEMINI_API_KEY` | – | Required. Free-tier Gemini key. |
 | `MEDICLARO_MODEL` | `gemini-3.5-flash-lite` | First model tried. |
 | `MEDICLARO_TRUSTED_PROXIES` | `1` in the image, `0` locally | How many `X-Forwarded-For` entries, counted from the right, were added by proxies you trust. Used for the per-visitor limit. |
+| `MEDICLARO_CLIENT_IP_HEADER` | `true-client-ip` on Render (render.yaml) | Edge header with the real client address. On Render, Cloudflare sets it; Render's proxy appends to a client-supplied `X-Forwarded-For`, so that header alone can be forged. |
 | `MEDICLARO_SCANS_PER_HOUR` / `MEDICLARO_SCANS_PER_DAY` | 5 / 300 | Photo reads per visitor per hour / for everyone per day. |
 | `MEDICLARO_ALERTS_PER_HOUR` / `MEDICLARO_ALERTS_PER_DAY` | 10 / 100 | Alert pages (at most one Gemini call each). |
 

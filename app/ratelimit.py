@@ -11,6 +11,8 @@ Only the entries added by trusted proxies are believed: with
 MEDICLARO_TRUSTED_PROXIES=N the client is the N-th address from the right.
 The left part of the header is written by the client and can be forged, so it
 is never used. With 0 (the default, local runs) the socket address is used.
+MEDICLARO_CLIENT_IP_HEADER names an edge header (e.g. true-client-ip on Render)
+that takes precedence when present.
 """
 
 from __future__ import annotations
@@ -57,6 +59,17 @@ _MAX_TRACKED_CLIENTS = 10_000
 
 def trusted_proxies() -> int:
     return _env_int("MEDICLARO_TRUSTED_PROXIES", 0)
+
+
+def client_ip_header() -> str | None:
+    """A header set by the platform's edge that holds the real client address.
+
+    On Render, Cloudflare sits in front of every service and sets True-Client-IP;
+    Render's own proxy appends to a client-supplied X-Forwarded-For instead of
+    replacing it, so that header can be forged there.
+    """
+    value = os.environ.get("MEDICLARO_CLIENT_IP_HEADER", "").strip().lower()
+    return value or None
 
 
 def client_address(peer: str | None, forwarded_for: str | None, hops: int) -> str:

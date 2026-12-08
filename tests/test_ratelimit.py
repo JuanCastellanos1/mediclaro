@@ -44,3 +44,16 @@ def test_sixth_scan_in_an_hour_gets_the_limit_page(monkeypatch):
     assert blocked.headers["retry-after"] == "3600"
     # Other pages are not limited.
     assert client.get("/").status_code == 200
+
+
+def test_edge_client_ip_header_beats_forged_forwarded_for(monkeypatch):
+    monkeypatch.setenv("MEDICLARO_CLIENT_IP_HEADER", "true-client-ip")
+    monkeypatch.setattr(
+        ratelimit, "limiter", RateLimiter({"scan": Limit(2, 300, 3600), "alerts": Limit(10, 100, 3600)})
+    )
+    client = TestClient(app)
+    codes = [
+        client.post("/analizar", headers={"True-Client-IP": "203.0.113.7", "X-Forwarded-For": f"6.6.6.{i}"}).status_code
+        for i in range(3)
+    ]
+    assert codes[:2] != [429, 429] and codes[2] == 429

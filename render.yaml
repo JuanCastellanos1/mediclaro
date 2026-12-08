@@ -6,5 +6,9 @@ services:
     plan: free
     healthCheckPath: /
     envVars:
+      # Cloudflare (in front of every Render service) sets True-Client-IP; Render's proxy only
+      # appends to X-Forwarded-For, so that one can be forged. Used for the per-visitor limit.
+      - key: MEDICLARO_CLIENT_IP_HEADER
+        value: true-client-ip
       - key: GEMINI_API_KEY
         sync: false   # Render asks for the value when the Blueprint is applied; never committed.

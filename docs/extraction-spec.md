@@ -91,10 +91,10 @@ Must pass all 15. Default wake 06:00; times shift with wake time; anything else 
 
 | Pair | Expected | Real DDInter level |
 |---|---|---|
-| warfarina + ibuprofeno | Major | _pending_ |
-| enalapril + espironolactona | Major or Moderate | _pending_ |
-| sertralina + tramadol | Major | _pending_ |
-| simvastatina + claritromicina | Major | _pending_ |
-| metformina + losartán | none or Minor (negative control) | _pending_ |
+| warfarina + ibuprofeno | Major | Major |
+| enalapril + espironolactona | Major or Moderate | Major |
+| sertralina + tramadol | Major | Major |
+| simvastatina + claritromicina | Major | Major |
+| metformina + losartán | none or Minor (negative control) | Unknown (row exists, level not graded): show no alert card for Unknown, list it only as "sin clasificar" |
 
-Confirm against downloaded DDInter rows and record the real levels.
+Real levels checked 2026-12-08 against the loaded DB (234,981 deduplicated pairs, 1,971 drugs; levels Moderate 143,748 / Unknown 42,415 / Major 39,082 / Minor 9,736). DDInter IDs are ordered as strings (id_a < id_b) in the `ddinter` table: lookups must order the pair the same way.

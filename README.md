@@ -1,14 +1,3 @@
----
-title: MediClaro
-colorFrom: blue
-colorTo: red
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
-short_description: Fórmula médica + cajas → horario verificado (español)
----
-
 # MediClaro
 
 **Una foto de la fórmula y de las cajas → un horario que se puede descargar, revisado por usted.**

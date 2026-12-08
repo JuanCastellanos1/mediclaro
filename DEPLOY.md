@@ -5,7 +5,7 @@ the OTC list and DDInter 2.0 at build time), so no data file is committed or upl
 
 ## Hugging Face Spaces (Docker SDK; needs HF PRO since late 2026)
 
-1. Create a Space: SDK **Docker**, visibility public. `README.md` carries the Space metadata
+1. Create a Space: SDK **Docker**, visibility public. Add Space metadata to the top of `README.md`
    (`sdk: docker`, `app_port: 7860`).
 2. Push this repository to the Space's git remote.
 3. In the Space: **Settings → Variables and secrets → New secret**: `GEMINI_API_KEY` = a free key from

@@ -30,8 +30,10 @@ SYSTEM_PROMPT = (
     "Return only the structured result."
 )
 
-DEFAULT_MODEL = os.environ.get("MEDICLARO_MODEL", "gemini-3.8-flash")
-FALLBACK_MODELS = ["gemini-3.7-flash", "gemini-3.5-flash"]
+# 3.8/3.7 Flash returned 503 "high demand" on the free tier all night on 2026-12-08;
+# 3.5 Flash answered every time, so it leads the chain until that changes.
+DEFAULT_MODEL = os.environ.get("MEDICLARO_MODEL", "gemini-3.5-flash")
+FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.7-flash"]
 
 USER_ERROR_MESSAGE = "No pudimos leer esta imagen, intente de nuevo"
 
@@ -89,8 +91,12 @@ def build_contents(images: list[ImageInput]) -> list[Any]:
     return parts
 
 
-def _build_model_chain(model: str | None) -> list[str]:
-    candidates = [model or DEFAULT_MODEL, *FALLBACK_MODELS]
+def _build_model_chain(
+    model: str | None,
+    fallback_models: list[str] | None = None,
+) -> list[str]:
+    fallbacks = FALLBACK_MODELS if fallback_models is None else fallback_models
+    candidates = [model or DEFAULT_MODEL, *fallbacks]
     return list(dict.fromkeys(candidates))
 
 
@@ -202,6 +208,7 @@ def extract(
     client: genai.Client | None = None,
     model: str | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    fallback_models: list[str] | None = None,
 ) -> tuple[ExtractionResult, str]:
     if not images or len(images) > _MAX_IMAGES:
         raise ValueError(
@@ -220,7 +227,7 @@ def extract(
         response_schema=ExtractionResult,
     )
 
-    model_chain = _build_model_chain(model)
+    model_chain = _build_model_chain(model, fallback_models=fallback_models)
     response: Any = None
     model_used: str | None = None
     last_code: int | None = None

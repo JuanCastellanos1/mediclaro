@@ -4,7 +4,7 @@
 
 **Live demo: https://mediclaro.onrender.com** (free plan: the first visit after 15 idle minutes takes about a
 minute to wake up). **In English: https://mediclaro.onrender.com/?lang=en** (ES | EN switch at the top of the
-home screen). Demo video: https://youtu.be/REPLACE. No photos at hand? Tap "Try an example", or use the fictional images in [`samples/`](samples/README.md).
+home screen). Demo video: https://youtu.be/Oj3wIHdDALU. No photos at hand? Tap "Try an example", or use the fictional images in [`samples/`](samples/README.md).
 
 MediClaro is a Spanish-first mobile web app for Colombian patients and caregivers. You photograph a
 prescription (*fórmula médica*) and the medicine boxes you were given. MediClaro reads them, checks each

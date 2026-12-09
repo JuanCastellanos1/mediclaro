@@ -5,7 +5,7 @@
 pill card, and interaction alerts in plain Spanish or English.
 
 **Links:** GitHub https://github.com/JuanCastellanos1/mediclaro · Live demo: https://mediclaro.onrender.com (English: https://mediclaro.onrender.com/?lang=en; "Try an example" runs a fictional prescription; free plan: the first visit after 15 idle minutes takes about a minute) ·
-Video: https://youtu.be/REPLACE
+Video: https://youtu.be/Oj3wIHdDALU
 
 **Team:** Juan Castellanos (solo): product owner, direction, testing, submission. AI assistants: Gemini (code),
 Claude (planning, review, evaluation, demo video).

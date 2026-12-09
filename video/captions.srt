@@ -113,87 +113,87 @@ code from exactly what you confirmed.
 There's also a calendar file.
 
 26
-00:01:26,022 --> 00:01:31,097
+00:01:25,828 --> 00:01:30,903
 Interaction alerts come from DDInter,
 a curated database, not from the model.
 
 27
-00:01:31,147 --> 00:01:33,635
+00:01:30,953 --> 00:01:33,441
 Warfarin with ibuprofen is severe:
 
 28
-00:01:33,685 --> 00:01:35,310
+00:01:33,491 --> 00:01:35,116
 a higher risk of bleeding.
 
 29
-00:01:35,360 --> 00:01:39,585
+00:01:35,166 --> 00:01:39,391
 Gemini only rewrites the official FDA
 label in plain language, with a link to
 
 30
-00:01:39,635 --> 00:01:43,485
+00:01:39,441 --> 00:01:43,291
 the source, and it is never allowed to
 call a combination safe or tell you to
 
 31
-00:01:43,535 --> 00:01:44,697
+00:01:43,341 --> 00:01:44,503
 stop a medicine.
 
 32
-00:01:46,022 --> 00:01:51,535
+00:01:45,828 --> 00:01:51,341
 Under the hood: FastAPI on Render's free
 plan, Gemini Flash-Lite for reading,
 
 33
-00:01:51,585 --> 00:01:55,472
+00:01:51,391 --> 00:01:55,278
 and open data from INVIMA,
 DDInter and openFDA.
 
 34
-00:01:55,522 --> 00:01:59,485
+00:01:55,328 --> 00:01:59,291
 On twenty held-out test photos, including
 blurred ones, it read ninety-eight
 
 35
-00:01:59,535 --> 00:02:03,997
+00:01:59,341 --> 00:02:03,803
 After the app's checks, every scheduled
 line was right, with zero dangerous errors.
 
 36
-00:02:04,047 --> 00:02:06,422
+00:02:03,853 --> 00:02:06,228
 After the app's checks, every scheduled
 line was right, with zero dangerous errors.
 
 37
-00:02:07,742 --> 00:02:12,167
+00:02:07,548 --> 00:02:11,973
 It isn't perfect. On one printed
 prescription the model read "once a day at
 
 38
-00:02:12,217 --> 00:02:15,267
+00:02:12,023 --> 00:02:15,073
 night" as just "once a
 day", and it was sure of it.
 
 39
-00:02:15,317 --> 00:02:19,517
+00:02:15,123 --> 00:02:19,323
 The schedule still came out right, but
 that is exactly why MediClaro shows you
 
 40
-00:02:19,567 --> 00:02:21,667
+00:02:19,373 --> 00:02:21,473
 every line before you rely on it.
 
 41
-00:02:22,982 --> 00:02:26,182
+00:02:22,788 --> 00:02:25,988
 MediClaro is information,
 not medical advice.
 
 42
-00:02:26,232 --> 00:02:28,945
+00:02:26,038 --> 00:02:28,751
 It gets you to your pharmacist
 with the right questions.
 
 43
-00:02:28,995 --> 00:02:31,657
+00:02:28,801 --> 00:02:31,463
 Try it at mediclaro.onrender.com.
 

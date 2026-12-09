@@ -1,24 +1,26 @@
 {
  "home": {
-  "start": 2.298,
-  "end": 12.395
+  "start": 4.394,
+  "end": 14.489
  },
  "scan": {
-  "start": 12.395,
-  "loaded": 22.925,
-  "end": 28.022
+  "start": 14.489,
+  "loaded": 26.006,
+  "end": 30.132
  },
  "review": {
-  "start": 29.741,
-  "end": 54.241
+  "start": 30.164,
+  "end": 54.661
  },
  "schedule": {
-  "start": 69.217,
-  "end": 99.724
+  "start": 63.061,
+  "dl_tap": 73.563,
+  "dl_saved": 78.757,
+  "end": 87.268
  },
  "alerts": {
-  "start": 118.553,
-  "end": 138.553
+  "start": 93.768,
+  "end": 113.767
  },
- "video": "C:\\Users\\acer\\Documents\\Webs\\mediclaro\\video\\build\\rec\\page@d864474b6bf25d4caa982829962effdd.webm"
+ "video": "C:\\Users\\acer\\Documents\\Webs\\mediclaro\\video\\build\\rec\\page@183835482ca0c59717e826c8017ed970.webm"
 }

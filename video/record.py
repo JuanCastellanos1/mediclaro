@@ -196,10 +196,12 @@ def main():
             pg.wait_for_timeout(1600)
             glide(pg.evaluate("document.body.scrollHeight") - 1500, 1800)
             pg.wait_for_timeout(1500)
+            marks["schedule"]["dl_tap"] = now()
             with pg.expect_download() as dl:
                 tap(pg.locator("#download-phone-form button"))
             png = BUILD / "my-schedule-phone.png"
             dl.value.save_as(png)
+            marks["schedule"]["dl_saved"] = now()  # compose.py cuts the wait between these
             pg.wait_for_timeout(300)
             overlay_image(png, 4200)
             with pg.expect_download() as dl:

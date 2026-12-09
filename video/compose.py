@@ -23,11 +23,13 @@ TAIL = 0.55   # picture after it
 # (device scale factor is not applied to video), so clips crop it and scale it up 1.18x.
 PHONE = {"x": 250, "y": 40, "w": 462, "h": 1000}
 
-# Dead time in the take to drop (video seconds): the wait while the server draws the schedule PNG.
-CUTS = {"schedule": [(80.3, 90.6)]}
-
 scenes = json.loads((BUILD / "voice" / "scenes.json").read_text(encoding="utf-8"))
 marks = json.loads((BUILD / "rec" / "marks.json").read_text(encoding="utf-8"))
+
+# Dead time in the take to drop (video seconds): the wait while the server draws the schedule
+# PNG, between the tap on "Download my schedule" and the file arriving (marked by record.py).
+_s = marks["schedule"]
+CUTS = {"schedule": [(_s["dl_tap"] + 1.2, _s["dl_saved"] + 0.2)]} if "dl_tap" in _s else {}
 TAKE = marks["video"]
 
 PANEL = {

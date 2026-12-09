@@ -1,12 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
-from ics import Calendar, Event
 
 from app import i18n
 from app.schemas import PrescriptionLine
@@ -461,54 +461,128 @@ def duration_days(text: str | None) -> int | None:
     return None
 
 
+ICS_TZID = "America/Bogota"
+_ICS_VTIMEZONE = (
+    "BEGIN:VTIMEZONE",
+    f"TZID:{ICS_TZID}",
+    "BEGIN:STANDARD",
+    "DTSTART:19700101T000000",
+    "TZOFFSETFROM:-0500",
+    "TZOFFSETTO:-0500",
+    "TZNAME:-05",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+)
+_ICS_INSTRUCTION_MAX = 60
+
+
+def _ics_escape(text: str) -> str:
+    """Escape a TEXT value (RFC 5545 3.3.11)."""
+    return (
+        text.replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+    )
+
+
+def _ics_fold(line: str) -> list[str]:
+    """Fold a content line at 75 octets without splitting a UTF-8 character."""
+    out: list[str] = []
+    current = ""
+    limit = 75
+    for ch in line:
+        if len((current + ch).encode("utf-8")) > limit:
+            out.append(current)
+            current = " " + ch
+            limit = 75
+        else:
+            current += ch
+    out.append(current)
+    return out
+
+
+def _ics_item(dose: Dose, line: PrescriptionLine | None, lang: str) -> str:
+    text = i18n.t(lang, "ics.event_title", name=dose.name, dose=dose.dose_text).strip()
+    text = text.rstrip(" —-").strip() if not dose.dose_text else text
+    instructions = (line.instructions.value or "").strip() if line is not None else ""
+    if instructions:
+        if len(instructions) > _ICS_INSTRUCTION_MAX:
+            instructions = instructions[: _ICS_INSTRUCTION_MAX - 1].rstrip() + "…"
+        text = f"{text} ({instructions})"
+    return text
+
+
 def to_ics(
     schedule: Schedule,
     lines: list[PrescriptionLine],
     start: date,
     days_default: int = MAX_ICS_DAYS,
     lang: str = "es",
+    now: datetime | None = None,
 ) -> str:
-    """Serialize scheduled doses into an iCalendar (.ics) string.
+    """Serialize scheduled doses into an iCalendar (.ics) string with an alarm per dose time.
 
-    Uses timezone-aware America/Bogota datetimes (fixed UTC-5 / COT, no DST)
-    so `ics` emits exact UTC timestamps, and expands one VEVENT per dose
-    occurrence up to 30 days ahead. PRN and needs-review lines are skipped
-    until confirmed by the user.
+    Doses at the same time and for the same number of days share one daily-repeating event
+    (RRULE FREQ=DAILY;COUNT=days) whose VALARM fires at the dose time, so the phone's calendar
+    rings even when MediClaro is closed. Times are local Colombia time (TZID America/Bogota,
+    UTC-5, no DST). Treatment length comes from the line's duration, else `days_default`,
+    capped at MAX_ICS_DAYS. PRN and needs-review lines are skipped until confirmed.
     """
-    calendar = Calendar()
     line_by_no = {line.line_no: line for line in lines}
     skip_lines = set(schedule.needs_review_lines) | {
         line_no for line_no, _, _ in schedule.prn
     }
-    description = i18n.t(lang, "ics.description")
+    description_footer = i18n.t(lang, "ics.description")
+    stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
 
+    groups: dict[tuple[time, int], list[str]] = {}
     for dose in schedule.doses:
         if dose.line_no in skip_lines:
             continue
-
         line = line_by_no.get(dose.line_no)
-        parsed_days = (
-            duration_days(line.duration.value) if line is not None else None
-        )
+        parsed_days = duration_days(line.duration.value) if line is not None else None
         total_days = min(
-            parsed_days if parsed_days is not None else days_default,
-            MAX_ICS_DAYS,
+            parsed_days if parsed_days is not None else days_default, MAX_ICS_DAYS
         )
+        if total_days <= 0:
+            continue
+        groups.setdefault((dose.time, total_days), []).append(_ics_item(dose, line, lang))
 
-        event_name = i18n.t(
-            lang, "ics.event_title", name=dose.name, dose=dose.dose_text
-        )
-        for day_offset in range(max(0, total_days)):
-            event_date = start + timedelta(days=day_offset)
-            # Aware Colombia time (UTC-5, no DST); `ics` converts to UTC on serialize.
-            begin_dt = datetime.combine(event_date, dose.time, tzinfo=BOGOTA)
-            calendar.events.add(
-                Event(
-                    name=event_name,
-                    begin=begin_dt,
-                    duration=ICS_EVENT_DURATION,
-                    description=description,
-                )
-            )
-
-    return calendar.serialize()
+    out: list[str] = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//MediClaro//Horario//ES",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        *_ICS_VTIMEZONE,
+    ]
+    for (dose_time, total_days), items in sorted(groups.items()):
+        summary = i18n.t(lang, "ics.alarm_text", items=" · ".join(items))
+        begin = datetime.combine(start, dose_time)
+        end = begin + ICS_EVENT_DURATION
+        digest = hashlib.sha1(summary.encode("utf-8")).hexdigest()[:10]
+        uid = f"{start:%Y%m%d}-{dose_time:%H%M}-{total_days}-{digest}@mediclaro"
+        description = f"{summary}\n{description_footer}"
+        out += [
+            "BEGIN:VEVENT",
+            f"UID:{uid}",
+            f"DTSTAMP:{stamp:%Y%m%dT%H%M%SZ}",
+            f"DTSTART;TZID={ICS_TZID}:{begin:%Y%m%dT%H%M%S}",
+            f"DTEND;TZID={ICS_TZID}:{end:%Y%m%dT%H%M%S}",
+            f"RRULE:FREQ=DAILY;COUNT={total_days}",
+            f"SUMMARY:{_ics_escape(summary)}",
+            f"DESCRIPTION:{_ics_escape(description)}",
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            "TRIGGER:PT0M",
+            f"DESCRIPTION:{_ics_escape(summary)}",
+            "END:VALARM",
+            "END:VEVENT",
+        ]
+    out.append("END:VCALENDAR")
+    folded: list[str] = []
+    for line in out:
+        folded += _ics_fold(line)
+    return "\r\n".join(folded) + "\r\n"

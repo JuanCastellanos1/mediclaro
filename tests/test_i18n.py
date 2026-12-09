@@ -136,10 +136,14 @@ def test_ics_in_english_contains_english_description():
 
     ics_text = to_ics(schedule, lines, start, lang="en")
     assert "BEGIN:VEVENT" in ics_text
-    assert "MediClaro · Information\\, not medical advice." in ics_text
+    assert "MediClaro · Information\\, not medical advice." in _unfold(ics_text)
 
     via_pipeline = pipeline.ics_for(lines, start, lang="en")
-    assert "MediClaro · Information\\, not medical advice." in via_pipeline
+    assert "MediClaro · Information\\, not medical advice." in _unfold(via_pipeline)
+
+
+def _unfold(ics_text: str) -> str:
+    return ics_text.replace("\r\n ", "")
 
 
 def test_english_download_filenames_and_ics_endpoint():
@@ -181,7 +185,7 @@ def test_english_download_filenames_and_ics_endpoint():
     )
     assert ics_resp.status_code == 200
     assert 'filename="mediclaro.ics"' in ics_resp.headers["content-disposition"]
-    assert "MediClaro · Information\\, not medical advice." in ics_resp.text
+    assert "MediClaro · Information\\, not medical advice." in _unfold(ics_resp.text)
 
 
 def test_english_helpers_in_interactions_review_pipeline_and_extract():

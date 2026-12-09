@@ -1,0 +1,33 @@
+<section class="card results-section alarm-section" aria-labelledby="heading-alarmas">
+  <h2 id="heading-alarmas">{{ t("alarm.heading") }}</h2>
+  <p class="alarm-intro">{{ t("alarm.intro") }}</p>
+
+  {% if lines_json %}
+  <form class="action-form" method="post" action="/calendario.ics">
+    <input type="hidden" name="lines_json" value="{{ lines_json }}">
+    <button type="submit" class="btn-primary">
+      <span class="btn-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+          <path d="M18 8A6 6 0 0 0 6 8C6 15 3 17 3 17H21C21 17 18 15 18 8Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M13.73 21A2 2 0 0 1 10.27 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span>{{ t("alarm.calendar_button") }}</span>
+    </button>
+  </form>
+  <p class="alarm-hint">{{ t("alarm.calendar_hint") }}</p>
+  <ul class="alarm-platform-list">
+    <li>{{ t("alarm.iphone") }}</li>
+    <li>{{ t("alarm.android") }}</li>
+  </ul>
+  {% endif %}
+
+  <div class="alarm-app-block">
+    <h3 class="alarm-subheading">{{ t("alarm.app_heading") }}</h3>
+    <p class="alarm-hint">{{ t("alarm.app_hint") }}</p>
+    <button type="button" id="alarm-save" class="btn-secondary">{{ t("alarm.app_button") }}</button>
+  </div>
+
+  <script type="application/json" id="alarm-config">{{ alarm_config | tojson }}</script>
+  <script src="/static/alarmas.js" defer></script>
+</section>

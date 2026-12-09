@@ -81,6 +81,13 @@
                       </svg>
                       <span>{{ t("badge.verified") }}</span>
                     </span>
+                    {% elif entry.in_registry %}
+                    <span class="badge badge--registry">
+                      <svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+                        <path d="M4.5 10.5L8.2 14.2L15.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      <span>{{ t("badge.in_invima") }}</span>
+                    </span>
                     {% else %}
                     <span class="badge badge--unverified">
                       <svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -88,13 +95,16 @@
                         <line x1="10" y1="6" x2="10" y2="10.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                         <circle cx="10" cy="13.8" r="1.1" fill="currentColor"/>
                       </svg>
-                      <span>{{ t(entry.unverified_key) }}</span>
+                      <span>{{ t("badge.unverified_not_found") }}</span>
                     </span>
                     {% endif %}
                   </div>
                 </div>
               </div>
 
+              {% if entry.no_box %}
+              <p class="flag-note">{{ t("note.no_box") }}</p>
+              {% endif %}
               {% if entry.other_flags %}
               <ul class="flag-list">
                 {% for flag in entry.other_flags %}

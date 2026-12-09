@@ -5,13 +5,13 @@ import logging
 import math
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from app import db, explain, fda, i18n, interactions, pipeline, ratelimit, review, schedule_image
 from app.extract import ImageInput
 from app.match import Reconciliation, reconcile
-from app.schedule import BOGOTA
+from app.schedule import BOGOTA, duration_days
 from app.schemas import ExtractionResult
 
 logger = logging.getLogger("mediclaro.main")
@@ -396,7 +396,7 @@ def _build_revisar_context(
         other_flags = [
             flag
             for flag in lr.flags
-            if flag != "NOT_VERIFIED" and flag != "NEEDS_REVIEW"
+            if flag not in ("NOT_VERIFIED", "NEEDS_REVIEW", "MISSING_BOX")
         ]
 
         entries.append(
@@ -406,9 +406,8 @@ def _build_revisar_context(
                 "med_label": med_label,
                 "name_needs_review": (line_no, "name_as_written") in items_by_key,
                 "verified": lr.cum is not None,
-                "unverified_key": (
-                    "badge.unverified_no_box" if lr.box is None else "badge.unverified_not_found"
-                ),
+                "in_registry": lr.cum is None and lr.registry is not None,
+                "no_box": lr.box is None,
                 "other_flags": other_flags,
                 "fields": fields,
             }
@@ -505,6 +504,7 @@ def _build_horario_context(
                 {
                     "line_no": dose.line_no,
                     "time_str": dose.time.strftime("%H:%M"),
+                    "key": f"{dose.line_no}@{dose.time.strftime('%H:%M')}",
                     "name": dose.name,
                     "dose_text": dose.dose_text,
                     "tags": [_format_tag(tag, lang) for tag in dose.tags],
@@ -585,6 +585,63 @@ def _build_horario_context(
         "line_index_map": line_index_map,
         "alert_banner_text": alert_banner_text,
         "alert_banner_major": alert_banner_major,
+        "alarm_config": _alarm_config(result, lang),
+    }
+
+
+ALARM_STRING_KEYS: tuple[str, ...] = (
+    "alarm.due_title",
+    "alarm.due_body",
+    "alarm.next",
+    "alarm.next_in",
+    "alarm.hours",
+    "alarm.minutes",
+    "alarm.enabled",
+    "alarm.denied",
+    "alarm.unsupported",
+    "alarm.all_taken",
+    "alarm.taken",
+    "alarm.snooze",
+    "horario.taken_chip",
+)
+
+
+def _alarm_strings(lang: str) -> dict[str, str]:
+    return {key: i18n.t(lang, key) for key in ALARM_STRING_KEYS}
+
+
+def _alarm_config(result: pipeline.RunResult, lang: str) -> dict[str, Any]:
+    """What the alarms screen needs, saved on the phone only: scheduled doses (not PRN, not
+    awaiting review) with the last day of treatment when the fórmula gives one."""
+    today = datetime.now(BOGOTA).date()
+    doses: list[dict[str, Any]] = []
+    if result.schedule is not None and result.reconciliation is not None:
+        skip = set(result.schedule.needs_review_lines) | {
+            line_no for line_no, _, _ in result.schedule.prn
+        }
+        lines = {lr.line.line_no: lr.line for lr in result.reconciliation.lines}
+        for dose in result.schedule.doses:
+            if dose.line_no in skip:
+                continue
+            line = lines.get(dose.line_no)
+            days = duration_days(line.duration.value) if line is not None else None
+            until = (today + timedelta(days=days - 1)).isoformat() if days else None
+            time_str = dose.time.strftime("%H:%M")
+            doses.append(
+                {
+                    "key": f"{dose.line_no}@{time_str}",
+                    "line_no": dose.line_no,
+                    "time": time_str,
+                    "name": dose.name,
+                    "dose": dose.dose_text,
+                    "until": until,
+                }
+            )
+    return {
+        "lang": lang,
+        "created": today.isoformat(),
+        "doses": doses,
+        "strings": _alarm_strings(lang),
     }
 
 
@@ -1012,6 +1069,33 @@ async def horario_png(request: Request):
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"'
         },
+    )
+
+
+@app.get("/alarmas", response_class=HTMLResponse)
+async def alarmas(request: Request):
+    lang = _request_lang(request)
+    return templates.TemplateResponse(
+        request=request,
+        name="alarmas.html",
+        context={"alarm_strings": _alarm_strings(lang)},
+    )
+
+
+@app.get("/sw.js")
+async def service_worker():
+    # Served from the root so its scope covers /alarmas.
+    return FileResponse(
+        BASE_DIR / "static" / "sw.js",
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
+
+
+@app.get("/manifest.webmanifest")
+async def web_manifest():
+    return FileResponse(
+        BASE_DIR / "static" / "manifest.webmanifest", media_type="application/manifest+json"
     )
 
 

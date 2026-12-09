@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t("alarm.page_title") }}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#1F3FBF">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/alarmas.css">
+  <script src="/static/alarmas.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="app-bar">
+      <a class="app-brand" href="/">
+        <span class="app-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <circle cx="14" cy="14" r="12" stroke="#1F3FBF" stroke-width="2.5"/>
+            <g transform="rotate(-35 14 14)">
+              <rect x="8" y="10.5" width="12" height="7" rx="3.5" stroke="#1F3FBF" stroke-width="1.8"/>
+              <path d="M14 10.5H11.5A3.5 3.5 0 0 0 11.5 17.5H14V10.5Z" fill="#1F3FBF"/>
+            </g>
+          </svg>
+        </span>
+        <span>{{ t("app.name") }}</span>
+      </a>
+
+      <nav class="lang-switch" aria-label="{{ t('lang.switch_label') }}">
+        <a
+          class="lang-option{% if lang == 'es' %} is-active{% endif %}"
+          href="/alarmas?lang=es"
+          lang="es"
+          aria-label="{{ t('lang.es_label') }}"
+          {% if lang == 'es' %}aria-current="true"{% endif %}
+        >ES</a>
+        <a
+          class="lang-option{% if lang == 'en' %} is-active{% endif %}"
+          href="/alarmas?lang=en"
+          lang="en"
+          aria-label="{{ t('lang.en_label') }}"
+          {% if lang == 'en' %}aria-current="true"{% endif %}
+        >EN</a>
+      </nav>
+    </header>
+
+    <main class="app-main alarm-main">
+      <h1>{{ t("alarm.page_heading") }}</h1>
+
+      <div id="alarm-empty" class="card alarm-empty" hidden>
+        <p class="alarm-empty-text">{{ t("alarm.empty") }}</p>
+        <a class="btn-primary" href="/">{{ t("alarm.empty_cta") }}</a>
+      </div>
+
+      <div id="alarm-app" class="alarm-app">
+        <section class="card next-dose-card" aria-label="{{ t('alarm.next') }}">
+          <div id="next-dose" class="next-dose" aria-live="polite"></div>
+        </section>
+
+        <section class="card alarm-controls">
+          <button type="button" id="alarm-enable" class="btn-primary">{{ t("alarm.enable") }}</button>
+          <p id="alarm-status" class="alarm-status" aria-live="polite"></p>
+          <button type="button" id="alarm-disable" class="btn-secondary" hidden>{{ t("alarm.disable") }}</button>
+          <p class="alarm-limit">{{ t("alarm.limit") }}</p>
+          <button type="button" id="alarm-install" class="btn-secondary" hidden>{{ t("alarm.install") }}</button>
+        </section>
+
+        <section class="results-section alarm-today-section" aria-labelledby="heading-alarm-today">
+          <h2 id="heading-alarm-today">{{ t("alarm.today") }}</h2>
+          <ul id="alarm-today" class="alarm-today"></ul>
+        </section>
+
+        <div class="alarm-clear-row">
+          <button type="button" id="alarm-clear" class="btn-ghost alarm-clear">{{ t("alarm.clear") }}</button>
+        </div>
+      </div>
+
+      <dialog id="alarm-due" class="alarm-due" aria-labelledby="alarm-due-title">
+        <div class="alarm-due-inner">
+          <h2 id="alarm-due-title" class="alarm-due-title"></h2>
+          <ul id="alarm-due-list" class="alarm-due-list"></ul>
+          <div class="alarm-due-actions">
+            <button type="button" id="alarm-taken" class="btn-primary">{{ t("alarm.taken") }}</button>
+            <button type="button" id="alarm-snooze" class="btn-secondary">{{ t("alarm.snooze") }}</button>
+          </div>
+        </div>
+      </dialog>
+
+      <script type="application/json" id="alarm-strings">{{ alarm_strings | tojson }}</script>
+    </main>
+
+    <footer class="app-footer">
+      <p>{{ t("footer.disclaimer") }}</p>
+      <p><a class="action-link" href="/">{{ t("footer.new_prescription") }}</a></p>
+    </footer>
+  </div>
+</body>
+</html>

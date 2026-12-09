@@ -616,18 +616,34 @@ def test_horario_png_rejects_too_many_lines():
     assert resp.status_code == 400
 
 
-@pytest.mark.parametrize(
-    ("with_box", "expected", "absent"),
-    [
-        (False, "SIN CAJA: NO SE COMPARÓ", "NO ENCONTRADO EN INVIMA"),
-        (True, "NO ENCONTRADO EN INVIMA", "SIN CAJA: NO SE COMPARÓ"),
-    ],
-)
-def test_revisar_says_why_a_line_is_not_verified(tmp_path, monkeypatch, with_box, expected, absent):
+def _post_analizar(tmp_path, monkeypatch, data):
     db_file = _make_tmp_cum_db(tmp_path)
     original_connect = app_db.connect
     monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+    extraction = ExtractionResult.model_validate(data)
+    monkeypatch.setattr(app_pipeline, "extract", lambda images: (extraction, "gemini-fake-flash"))
+    return client.post(
+        "/analizar",
+        files={"formula": ("formula.png", _small_png_bytes(), "image/png")},
+    )
 
+
+def test_formula_without_box_is_checked_in_invima_and_box_is_a_quiet_note(
+    tmp_path, monkeypatch
+):
+    data = _sample_extraction_dict()
+    data["boxes"] = []
+    response = _post_analizar(tmp_path, monkeypatch, data)
+
+    assert response.status_code == 200
+    assert "EN INVIMA" in response.text  # losartán 50 mg exists in the registry
+    assert "NO ENCONTRADO EN INVIMA" not in response.text
+    assert "Sin foto de la caja (opcional)" in response.text
+    assert "Falta la caja" not in response.text
+
+
+@pytest.mark.parametrize("with_box", [False, True])
+def test_medicine_absent_from_invima_says_not_found(tmp_path, monkeypatch, with_box):
     data = _sample_extraction_dict()
     data["prescription_lines"][0]["name_as_written"]["value"] = "Xyzzolina 10 mg"
     data["prescription_lines"][0]["active_ingredient"]["value"] = "xyzzolina"
@@ -638,13 +654,52 @@ def test_revisar_says_why_a_line_is_not_verified(tmp_path, monkeypatch, with_box
         box["registro_sanitario"]["value"] = None
     else:
         data["boxes"] = []
-    extraction = ExtractionResult.model_validate(data)
-    monkeypatch.setattr(app_pipeline, "extract", lambda images: (extraction, "gemini-fake-flash"))
+    response = _post_analizar(tmp_path, monkeypatch, data)
 
-    response = client.post(
-        "/analizar",
-        files={"formula": ("formula.png", _small_png_bytes(), "image/png")},
-    )
     assert response.status_code == 200
-    assert expected in response.text
-    assert absent not in response.text
+    assert "NO ENCONTRADO EN INVIMA" in response.text
+    assert ("Sin foto de la caja (opcional)" in response.text) is (not with_box)
+
+
+def test_horario_has_alarm_section_config_and_dose_keys(tmp_path, monkeypatch):
+    db_file = _make_tmp_cum_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+    data = _sample_extraction_dict()
+    data["boxes"] = []
+    extraction_json = json.dumps(
+        ExtractionResult.model_validate(data).model_dump(mode="json"), ensure_ascii=False
+    )
+
+    response = client.post("/confirmar", data={"extraction_json": extraction_json})
+    assert response.status_code == 200
+    text = response.text
+    assert "Activar alarmas en el calendario" in text
+    assert 'id="alarm-config"' in text
+    assert 'data-dose-key="1@' in text
+    assert 'rel="manifest"' in text
+
+    config_raw = text.split('id="alarm-config">', 1)[1].split("</script>", 1)[0]
+    config = json.loads(config_raw)
+    assert config["lang"] == "es"
+    assert config["doses"] and config["doses"][0]["key"].startswith("1@")
+    assert config["strings"]["alarm.due_body"] == "Tomar: {names}"
+
+
+def test_alarmas_page_service_worker_and_manifest_are_served():
+    page = client.get("/alarmas?lang=en")
+    assert page.status_code == 200
+    assert "My alarms" in page.text
+    assert 'id="alarm-strings"' in page.text
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200
+    assert sw.headers["service-worker-allowed"] == "/"
+    assert "javascript" in sw.headers["content-type"]
+
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    body = manifest.json()
+    assert body["start_url"] == "/alarmas"
+    for icon in body["icons"]:
+        assert client.get(icon["src"]).status_code == 200

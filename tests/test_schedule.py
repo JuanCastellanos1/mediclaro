@@ -270,9 +270,14 @@ def test_to_ics_generates_expected_vevents() -> None:
     schedule = build_schedule([line])
     ics_text = to_ics(schedule, [line], start=date(2026, 12, 8))
 
-    assert ics_text.count("BEGIN:VEVENT") == 10
-    assert "LOSARTÁN — 1 tableta" in ics_text
-    assert ICS_DESCRIPTION.replace(",", r"\,") in ics_text
+    unfolded = _unfold(ics_text)
+    # cada 12 horas for 5 days: two daily-repeating events, each with an alarm
+    assert ics_text.count("BEGIN:VEVENT") == 2
+    assert unfolded.count("RRULE:FREQ=DAILY;COUNT=5") == 2
+    assert ics_text.count("BEGIN:VALARM") == 2
+    assert unfolded.count("TRIGGER:PT0M") == 2
+    assert "Tomar: LOSARTÁN — 1 tableta" in unfolded
+    assert ICS_DESCRIPTION.replace(",", r"\,") in unfolded
 
 
 def test_to_ics_uses_bogota_timezone_offset() -> None:
@@ -286,7 +291,9 @@ def test_to_ics_uses_bogota_timezone_offset() -> None:
     schedule = build_schedule([line])
     ics_text = to_ics(schedule, [line], start=date(2026, 12, 8))
 
-    assert "DTSTART:20261208T130000Z" in ics_text
+    assert "BEGIN:VTIMEZONE\r\nTZID:America/Bogota" in ics_text
+    assert "TZOFFSETTO:-0500" in ics_text
+    assert "DTSTART;TZID=America/Bogota:20261208T080000" in ics_text
 
 
 def test_to_ics_skips_prn_and_needs_review_lines() -> None:
@@ -316,10 +323,59 @@ def test_to_ics_skips_prn_and_needs_review_lines() -> None:
     schedule = build_schedule(lines)
     ics_text = to_ics(schedule, lines, start=date(2026, 12, 8))
 
-    assert ics_text.count("BEGIN:VEVENT") == 3
+    assert ics_text.count("BEGIN:VEVENT") == 1
+    assert "RRULE:FREQ=DAILY;COUNT=3" in ics_text
     assert "LOSARTÁN — 1 tableta" in ics_text
     assert "METFORMINA" not in ics_text
     assert "IBUPROFENO" not in ics_text
+
+
+def _unfold(ics_text: str) -> str:
+    return ics_text.replace("\r\n ", "")
+
+
+def test_to_ics_groups_doses_at_the_same_time_into_one_alarm() -> None:
+    lines = [
+        _make_line(line_no=1, name="LOSARTÁN", dose="1 tableta",
+                   frequency="cada 24 horas", duration="permanente"),
+        _make_line(line_no=2, name="METFORMINA", dose="1 tableta",
+                   frequency="1 vez al día", duration="permanente"),
+    ]
+    ics_text = to_ics(build_schedule(lines), lines, start=date(2026, 12, 8))
+    unfolded = _unfold(ics_text)
+
+    assert ics_text.count("BEGIN:VEVENT") == 1
+    assert "COUNT=30" in unfolded  # no duration in days: 30 days
+    assert "SUMMARY:Tomar: LOSARTÁN — 1 tableta · METFORMINA — 1 tableta" in unfolded
+
+
+def test_to_ics_lines_are_crlf_folded_and_escaped() -> None:
+    line = _make_line(
+        line_no=1,
+        name="ACETAMINOFÉN, JARABE; NIÑOS",
+        dose="5 ml",
+        frequency="cada 8 horas",
+        duration="2 días",
+        instructions="después de comer, con abundante agua y sin mezclar con otros jarabes",
+    )
+    ics_text = to_ics(build_schedule([line]), [line], start=date(2026, 12, 8))
+
+    assert ics_text.endswith("END:VCALENDAR\r\n")
+    assert "\n" not in ics_text.replace("\r\n", "")
+    for physical in ics_text.split("\r\n"):
+        assert len(physical.encode("utf-8")) <= 75
+    unfolded = _unfold(ics_text)
+    assert r"ACETAMINOFÉN\, JARABE\; NIÑOS" in unfolded
+    assert r"(después de comer\, con abundante agua y sin mezclar con otro…)" in unfolded
+
+
+def test_to_ics_in_english_uses_english_alarm_text() -> None:
+    line = _make_line(line_no=1, name="LOSARTAN", dose="1 tablet",
+                      frequency="cada 24 horas", duration="1 día")
+    ics_text = to_ics(
+        build_schedule([line], lang="en"), [line], start=date(2026, 12, 8), lang="en"
+    )
+    assert "SUMMARY:Take: LOSARTAN — 1 tablet" in _unfold(ics_text)
 
 
 @pytest.mark.parametrize(

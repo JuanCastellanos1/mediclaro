@@ -7,13 +7,15 @@ minute to wake up). **In English: https://mediclaro.onrender.com/?lang=en** (ES 
 home screen). Demo video: https://youtu.be/Oj3wIHdDALU. No photos at hand? Tap "Try an example", or use the fictional images in [`samples/`](samples/README.md).
 
 MediClaro is a Spanish-first mobile web app for Colombian patients and caregivers. You photograph a
-prescription (*fórmula médica*) and the medicine boxes you were given. MediClaro reads them, checks each
-medicine against Colombia's official drug registry (INVIMA CUM), asks you to confirm anything it is not
-sure of, and gives you:
+prescription (*fórmula médica*) and, if you have them, the medicine boxes you were given (optional).
+MediClaro reads them, checks each medicine against Colombia's official drug registry (INVIMA CUM), asks you
+to confirm anything it is not sure of, and gives you:
 
 - a daily pill organizer (mañana / mediodía / tarde / noche),
 - a **downloadable schedule image** (phone 1080×1920 for the lock screen, A4 at 300 dpi for the fridge),
-- a calendar file (`.ics`),
+- **alarms for every dose**: a calendar file (`.ics`) with one daily-repeating event and alarm per dose
+  time, which rings on the phone even when it is locked, plus a "Mis alarmas" screen (installable on the
+  home screen) with the next dose, today's doses and an in-app alarm with "Ya la tomé" / "Posponer 10 min",
 - interaction alerts between your medicines, with the official FDA label text behind each one, explained in
   plain Spanish or English.
 
@@ -29,10 +31,13 @@ medicines that should not be taken together without asking.
 
 ## How it works (4 steps)
 
-1. **Fotos** – the fórmula plus any boxes (up to 6 photos).
+1. **Fotos** – the fórmula; box photos are optional (up to 6 photos). Without a box, each medicine is
+   still looked up in INVIMA by ingredient(s) and strength ("EN INVIMA" or "NO ENCONTRADO EN INVIMA");
+   a box photo adds the brand check ("VERIFICADO INVIMA").
 2. **Revisar** – every field the AI was unsure of, or that disagrees with the box, is shown for the
    user to correct or confirm. Nothing safety-relevant is scheduled until it is confirmed.
-3. **Horario** – the organizer, the downloadable image and the calendar file.
+3. **Horario** – the organizer, the next dose, the downloadable image and the alarms (calendar file
+   and the "Mis alarmas" screen).
 4. **Alertas** – interaction alerts (GRAVE / MODERADA / LEVE) with the FDA label quotes.
 
 ## What the AI does, and what it does not
@@ -152,6 +157,12 @@ patient data. All evaluation images are public or synthetic.
 - The free tier allows ~20 requests/day on the larger Flash models; the app falls back to Flash Lite.
 - The plain-language rewrite of FDA text depends on the free-tier quota; it has an 8 s timeout and the app
   shows the base alert when it fails or times out.
+- Alarms: the calendar file is the reliable path (it rings with the phone locked; Google Calendar may apply
+  its own default reminder instead of the file's alarm). The "Mis alarmas" screen only rings while it is
+  open or installed and running; there is no server push (the free Render plan sleeps). The schedule for
+  that screen is stored only in the phone's browser (localStorage).
+- Without a box photo, "EN INVIMA" means a registered product with that ingredient and strength exists,
+  not that the user's box is that product.
 
 ## How this was built (AI-assistance disclosure)
 
@@ -167,4 +178,4 @@ Medications, Medisafe) for the today-by-time screens (see `docs/DESIGN.md`, `doc
 (code), Claude (planning, review, evaluation, demo video). Built during the event (Dec 7-10, 2026);
 pre-existing: only the open-source libraries and public datasets listed above.
 
-Tests: 290 (`.venv\Scripts\python -m pytest -q`).
+Tests: 296 (`.venv\Scripts\python -m pytest -q`).

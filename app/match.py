@@ -273,7 +273,7 @@ class CumMatch:
     registrosanitario: str
     estadocum: str
     atc: str
-    method: Literal["registro", "fuzzy"]
+    method: Literal["registro", "fuzzy", "ingrediente"]
     score: float
     # One per active ingredient of the presentation; a single item for one-ingredient products.
     strengths: list[tuple[float, str]] = field(default_factory=list)
@@ -286,6 +286,9 @@ class LineResult:
     cum: CumMatch | None
     flags: list[Flag]
     ingredient_norm: str | None
+    # Found in INVIMA by ingredient(s) and strength when no box was matched: the medicine is
+    # registered in Colombia, but no box photo confirmed the brand.
+    registry: CumMatch | None = None
 
 
 @dataclass
@@ -351,7 +354,7 @@ def _presentation(
 def _build_cum_match(
     conn: sqlite3.Connection,
     row: sqlite3.Row,
-    method: Literal["registro", "fuzzy"],
+    method: Literal["registro", "fuzzy", "ingrediente"],
     score: float,
 ) -> CumMatch:
     principioactivo, strengths = _presentation(conn, row)
@@ -521,21 +524,15 @@ def _parts_match(box_parts: list[str], cum_parts: list[str]) -> bool:
     """Each box ingredient pairs with a different CUM ingredient of the same presentation.
 
     A box part matches when its words are all in the CUM ingredient ("amlodipino" in
-    "amlodipino besilato") or the two are near-identical spellings.
+    "amlodipino besilato").
     """
     if len(box_parts) != len(cum_parts):
         return False
     remaining = list(cum_parts)
     for part in box_parts:
         tokens = set(part.split())
-        hit = next(
-            (
-                c
-                for c in remaining
-                if tokens <= set(c.split()) or fuzz.ratio(part, c) >= _FUZZY_SCORE_THRESHOLD
-            ),
-            None,
-        )
+        # Whole words only: a spelling-distance match paired "omeprazol" with "esomeprazol".
+        hit = next((c for c in remaining if tokens <= set(c.split())), None)
         if hit is None:
             return False
         remaining.remove(hit)
@@ -545,6 +542,107 @@ def _parts_match(box_parts: list[str], cum_parts: list[str]) -> bool:
 def _box_combo_parts(box: BoxReading) -> list[str]:
     key = reading_ingredient_key(box.active_ingredient.value)
     return [p for p in key.split(" + ") if p] if key else []
+
+
+def _presentation_groups(
+    conn: sqlite3.Connection, token: str, *, by_product_name: bool = True
+) -> dict[tuple[str, str], list[sqlite3.Row]]:
+    """CUM rows grouped by presentation (expediente, consecutivocum) for products whose
+    ingredient (or, with by_product_name, name) contains `token`.
+
+    No DISTINCT in SQL: with the presentation index SQLite walks it in order and the scan took
+    ~2 s instead of ~0.2 s. Duplicates are dropped here instead.
+    """
+    pattern = f"%{_escape_like(token)}%"
+    if by_product_name:
+        where = "principio_norm LIKE ? ESCAPE '\\' OR producto_norm LIKE ? ESCAPE '\\'"
+        params: tuple[object, ...] = (pattern, pattern, 2 * _FUZZY_CANDIDATE_LIMIT)
+    else:
+        where = "principio_norm LIKE ? ESCAPE '\\'"
+        params = (pattern, 2 * _FUZZY_CANDIDATE_LIMIT)
+    candidates = conn.execute(
+        f"SELECT expediente, consecutivocum FROM cum WHERE {where} LIMIT ?", params
+    ).fetchall()
+    keys = {
+        (_row_str(r, "expediente").strip(), _row_str(r, "consecutivocum").strip())
+        for r in candidates
+    }
+    expedientes = sorted({e for e, _ in keys} - {""})
+
+    groups: dict[tuple[str, str], list[sqlite3.Row]] = {}
+    for start in range(0, len(expedientes), 500):  # SQLite variable limit
+        chunk = expedientes[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for r in conn.execute(f"SELECT * FROM cum WHERE expediente IN ({marks})", chunk):
+            key = (_row_str(r, "expediente").strip(), _row_str(r, "consecutivocum").strip())
+            if key in keys:
+                groups.setdefault(key, []).append(r)
+    return groups
+
+
+def _parts_and_strengths(
+    rows: list[sqlite3.Row],
+) -> tuple[list[str], list[tuple[float, str]]]:
+    parts: list[str] = []
+    strengths: list[tuple[float, str]] = []
+    for r in rows:
+        part = ingredient_key(_row_str(r, "principioactivo"))
+        if part and part not in parts:
+            parts.append(part)
+            strength = strength_from_cum(r)
+            if strength is not None:
+                strengths.append(strength)
+    return parts, strengths
+
+
+def find_registered_product(
+    conn: sqlite3.Connection,
+    key: str,
+    strengths: list[tuple[float, str]],
+) -> CumMatch | None:
+    """An INVIMA presentation with the line's ingredient(s) and strength(s), without a box.
+
+    Answers "is this medicine, at this strength, registered in Colombia?" when no box photo
+    was given or the box could not be matched. Strengths are compared when the line has
+    them; a line that names one amount of a combination matches if that amount is in it.
+    """
+    parts = [p for p in key.split(" + ") if p] if key else []
+    if not parts:
+        return None
+    tokens = sorted((t for t in parts[0].split() if len(t) >= 4), key=len, reverse=True)
+    if not tokens:
+        return None
+
+    best_row: sqlite3.Row | None = None
+    best_rank: tuple[int, int] = (-1, -1)
+    for rows in _presentation_groups(conn, tokens[0], by_product_name=False).values():
+        cum_parts, cum_strengths = _parts_and_strengths(rows)
+        if not _parts_match(parts, cum_parts):
+            continue
+        if strengths:
+            if len(strengths) == 1:
+                if not any(same_strength(strengths[0], s) for s in cum_strengths):
+                    continue
+            elif not same_strength_set(strengths, cum_strengths):
+                continue
+        is_activo = 1 if any(_row_str(r, "estadocum").strip() == "Activo" for r in rows) else 0
+        is_vigente = (
+            1
+            if any(
+                "estadoregistro" in r.keys() and _row_str(r, "estadoregistro").strip() == "Vigente"
+                for r in rows
+            )
+            else 0
+        )
+        rank = (is_activo, is_vigente)
+        if rank > best_rank:
+            best_rank = rank
+            best_row = rows[0]
+            if rank == (1, 1):
+                break
+    if best_row is None:
+        return None
+    return _build_cum_match(conn, best_row, method="ingrediente", score=100.0)
 
 
 def _match_combo(
@@ -564,43 +662,12 @@ def _match_combo(
     ][:1]
     if not search_tokens:
         return None
-    pattern = f"%{_escape_like(search_tokens[0])}%"
-    candidates = conn.execute(
-        """
-        SELECT DISTINCT expediente, consecutivocum
-        FROM cum
-        WHERE principio_norm LIKE ? ESCAPE '\\' OR producto_norm LIKE ? ESCAPE '\\'
-        LIMIT ?
-        """,
-        (pattern, pattern, _FUZZY_CANDIDATE_LIMIT),
-    ).fetchall()
-    keys = {
-        (_row_str(r, "expediente").strip(), _row_str(r, "consecutivocum").strip())
-        for r in candidates
-    }
-    expedientes = sorted({e for e, _ in keys} - {""})
-
-    groups: dict[tuple[str, str], list[sqlite3.Row]] = {}
-    for start in range(0, len(expedientes), 500):  # SQLite variable limit
-        chunk = expedientes[start : start + 500]
-        marks = ",".join("?" * len(chunk))
-        for r in conn.execute(f"SELECT * FROM cum WHERE expediente IN ({marks})", chunk):
-            key = (_row_str(r, "expediente").strip(), _row_str(r, "consecutivocum").strip())
-            if key in keys:
-                groups.setdefault(key, []).append(r)
+    groups = _presentation_groups(conn, search_tokens[0])
 
     best_row: sqlite3.Row | None = None
     best_rank: tuple[float, int] = (-1.0, -1)
     for rows in groups.values():
-        cum_parts: list[str] = []
-        cum_strengths: list[tuple[float, str]] = []
-        for r in rows:
-            part = ingredient_key(_row_str(r, "principioactivo"))
-            if part and part not in cum_parts:
-                cum_parts.append(part)
-                strength = strength_from_cum(r)
-                if strength is not None:
-                    cum_strengths.append(strength)
+        cum_parts, cum_strengths = _parts_and_strengths(rows)
         if len(cum_parts) < 2:
             continue
         if box_parts and not _parts_match(box_parts, cum_parts):
@@ -857,6 +924,12 @@ def reconcile(
         if _line_needs_review(line):
             line_flags.append("NEEDS_REVIEW")
 
+        registry = (
+            find_registered_product(conn, line_key, parse_strengths(line.strength.value))
+            if paired_cum is None and line_key
+            else None
+        )
+
         line_results.append(
             LineResult(
                 line=line,
@@ -864,6 +937,7 @@ def reconcile(
                 cum=paired_cum,
                 flags=_order_flags(line_flags),
                 ingredient_norm=line_key or None,
+                registry=registry,
             )
         )
 

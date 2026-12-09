@@ -10,6 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/alarmas.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#1F3FBF">
   <script src="/static/horario.js" defer></script>
 </head>
 <body>
@@ -83,6 +86,7 @@
         <h2 id="heading-pastillero">{{ t("horario.pillbox_heading") }}</h2>
 
         {% if has_scheduled_doses %}
+        <p id="next-dose" class="next-dose" aria-live="polite" hidden></p>
         <div class="day-progress">
           <p class="day-progress-text mono">
             <span id="taken-count">0</span>{{ t("horario.progress_of", total=scheduled_count) }}
@@ -151,7 +155,7 @@
             <ul class="dose-list">
               {% for dose in slot.doses %}
               <li class="dose-item">
-                <button type="button" class="dose-toggle" aria-pressed="false">
+                <button type="button" class="dose-toggle" aria-pressed="false" data-dose-key="{{ dose.key }}">
                   <span class="dose-art">
                     {{ pill_art(line_index_map.get(dose.line_no, 0), line_shapes.get(dose.line_no), 40) }}
                   </span>
@@ -237,6 +241,10 @@
       </section>
       {% endif %}
 
+      {% if has_scheduled_doses %}
+      {% include "_alarmas.html" %}
+      {% endif %}
+
       <section class="card results-section" aria-labelledby="heading-guardar">
         <h2 id="heading-guardar">{{ t("horario.save_heading") }}</h2>
         <div class="horario-actions">
@@ -256,22 +264,6 @@
               </button>
             </form>
 
-            {% if lines_json %}
-            <form class="action-form" method="post" action="/calendario.ics">
-              <input type="hidden" name="lines_json" value="{{ lines_json }}">
-              <button class="btn-secondary" type="submit">
-                <span class="btn-icon" aria-hidden="true">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                    <rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.9"/>
-                    <line x1="3.5" y1="10" x2="20.5" y2="10" stroke="currentColor" stroke-width="1.9"/>
-                    <line x1="8" y1="3" x2="8" y2="6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-                    <line x1="16" y1="3" x2="16" y2="6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-                  </svg>
-                </span>
-                <span>{{ t("horario.add_calendar") }}</span>
-              </button>
-            </form>
-            {% endif %}
 
             <form class="action-form" method="post" action="/alertas">
               <input type="hidden" name="confirmed_json" value="{{ confirmed_json }}">
@@ -310,8 +302,8 @@
                   </div>
                   {% if lr.cum is not none %}
                   <span class="badge badge--verified stamp--compact">{{ t("badge.verified") }}</span>
-                  {% elif lr.box is none %}
-                  <span class="badge badge--unverified stamp--compact">{{ t("badge.unverified_no_box") }}</span>
+                  {% elif lr.registry is not none %}
+                  <span class="badge badge--registry stamp--compact">{{ t("badge.in_invima") }}</span>
                   {% else %}
                   <span class="badge badge--unverified stamp--compact">{{ t("badge.unverified_not_found") }}</span>
                   {% endif %}
@@ -329,7 +321,7 @@
                 {% endif %}
                 {% set extra_flags = [] %}
                 {% for flag in lr.flags %}
-                  {% if flag != "NOT_VERIFIED" and flag != "NEEDS_REVIEW" %}
+                  {% if flag not in ("NOT_VERIFIED", "NEEDS_REVIEW", "MISSING_BOX") %}
                     {% set _ = extra_flags.append(flag) %}
                   {% endif %}
                 {% endfor %}

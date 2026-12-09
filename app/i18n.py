@@ -116,6 +116,53 @@ STRINGS: dict[str, dict[str, str]] = {
         "month.12": "diciembre",
         "ics.description": "MediClaro · Información, no consejo médico.",
         "ics.event_title": "{name} — {dose}",
+        "ics.alarm_text": "Tomar: {items}",
+        "badge.in_invima": "EN INVIMA",
+        "note.no_box": "Sin foto de la caja (opcional)",
+        "alarm.heading": "Alarmas para cada toma",
+        "alarm.intro": "MediClaro puede avisarle a la hora de cada toma.",
+        "alarm.calendar_button": "Activar alarmas en el calendario",
+        "alarm.calendar_hint": (
+            "Suenan aunque el teléfono esté bloqueado: una alarma por hora de toma, "
+            "todos los días hasta terminar el tratamiento (máximo 30 días)."
+        ),
+        "alarm.iphone": "iPhone: abra el archivo y toque «Agregar todo».",
+        "alarm.android": "Android: ábralo con Google Calendar y active sus notificaciones.",
+        "alarm.app_heading": "Recordatorios en este teléfono",
+        "alarm.app_button": "Guardar y abrir mis alarmas",
+        "alarm.app_hint": (
+            "Guarda el horario solo en este teléfono (no se envía a ningún servidor) y abre "
+            "la pantalla de alarmas, que puede instalar en la pantalla de inicio."
+        ),
+        "alarm.page_title": "Mis alarmas — MediClaro",
+        "alarm.page_heading": "Mis alarmas",
+        "alarm.empty": "Todavía no hay un horario guardado en este teléfono.",
+        "alarm.empty_cta": "Crear mi horario",
+        "alarm.today": "Hoy",
+        "alarm.enable": "Avisarme en este teléfono",
+        "alarm.enabled": "Avisos activos en este teléfono",
+        "alarm.disable": "Desactivar avisos",
+        "alarm.limit": (
+            "Estos avisos solo suenan con MediClaro abierto o instalado. Para que suene con "
+            "el teléfono bloqueado, use «Activar alarmas en el calendario»."
+        ),
+        "alarm.denied": (
+            "El navegador no dio permiso para avisos. Use las alarmas del calendario."
+        ),
+        "alarm.unsupported": (
+            "Este navegador no permite avisos. Use las alarmas del calendario."
+        ),
+        "alarm.install": "Instalar en la pantalla de inicio",
+        "alarm.due_title": "Hora de su toma",
+        "alarm.due_body": "Tomar: {names}",
+        "alarm.taken": "Ya la tomé",
+        "alarm.snooze": "Posponer 10 min",
+        "alarm.next": "Próxima toma",
+        "alarm.next_in": "en {time}",
+        "alarm.hours": "h",
+        "alarm.minutes": "min",
+        "alarm.all_taken": "Todas las tomas de hoy están hechas.",
+        "alarm.clear": "Borrar el horario de este teléfono",
         "app.name": "MediClaro",
         "lang.switch_label": "Cambiar idioma",
         "lang.es_label": "Español",
@@ -137,7 +184,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "home.formula_title": "Fórmula",
         "home.formula_hint": "Foto de la receta o fórmula médica",
         "home.cajas_title": "Cajas",
-        "home.cajas_hint": "Opcional · puede subir varias fotos",
+        "home.cajas_hint": "Opcional · ayuda a confirmar la marca y la concentración",
         "home.photo_one": "1 foto",
         "home.photo_many": "{n} fotos",
         "home.submit": "Leer fórmula",
@@ -183,7 +230,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "common.back": "Atrás",
         "badge.verified": "VERIFICADO INVIMA",
         "badge.unverified": "NO VERIFICADO",
-        "badge.unverified_no_box": "SIN CAJA: NO SE COMPARÓ",
         "badge.unverified_not_found": "NO ENCONTRADO EN INVIMA",
         "revisar.page_title": "Revisar su fórmula — MediClaro",
         "revisar.title": "Revisar su fórmula",
@@ -354,6 +400,49 @@ STRINGS: dict[str, dict[str, str]] = {
         "month.12": "December",
         "ics.description": "MediClaro · Information, not medical advice.",
         "ics.event_title": "{name} — {dose}",
+        "ics.alarm_text": "Take: {items}",
+        "badge.in_invima": "IN INVIMA",
+        "note.no_box": "No box photo (optional)",
+        "alarm.heading": "Alarms for every dose",
+        "alarm.intro": "MediClaro can remind you at the time of every dose.",
+        "alarm.calendar_button": "Turn on calendar alarms",
+        "alarm.calendar_hint": (
+            "They ring even with the phone locked: one alarm per dose time, every day until "
+            "the treatment ends (30 days at most)."
+        ),
+        "alarm.iphone": "iPhone: open the file and tap “Add All”.",
+        "alarm.android": "Android: open it with Google Calendar and turn on its notifications.",
+        "alarm.app_heading": "Reminders on this phone",
+        "alarm.app_button": "Save and open my alarms",
+        "alarm.app_hint": (
+            "Saves the schedule on this phone only (it is not sent to any server) and opens "
+            "the alarms screen, which you can install on your home screen."
+        ),
+        "alarm.page_title": "My alarms — MediClaro",
+        "alarm.page_heading": "My alarms",
+        "alarm.empty": "There is no schedule saved on this phone yet.",
+        "alarm.empty_cta": "Create my schedule",
+        "alarm.today": "Today",
+        "alarm.enable": "Remind me on this phone",
+        "alarm.enabled": "Reminders on for this phone",
+        "alarm.disable": "Turn off reminders",
+        "alarm.limit": (
+            "These reminders only ring while MediClaro is open or installed. To ring with the "
+            "phone locked, use “Turn on calendar alarms”."
+        ),
+        "alarm.denied": "The browser did not allow reminders. Use the calendar alarms.",
+        "alarm.unsupported": "This browser does not support reminders. Use the calendar alarms.",
+        "alarm.install": "Install on home screen",
+        "alarm.due_title": "Time for your dose",
+        "alarm.due_body": "Take: {names}",
+        "alarm.taken": "Taken",
+        "alarm.snooze": "Snooze 10 min",
+        "alarm.next": "Next dose",
+        "alarm.next_in": "in {time}",
+        "alarm.hours": "h",
+        "alarm.minutes": "min",
+        "alarm.all_taken": "All of today's doses are done.",
+        "alarm.clear": "Delete the schedule from this phone",
         "app.name": "MediClaro",
         "lang.switch_label": "Switch language",
         "lang.es_label": "Spanish",
@@ -375,7 +464,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "home.formula_title": "Prescription",
         "home.formula_hint": "Photo of your prescription",
         "home.cajas_title": "Pill boxes",
-        "home.cajas_hint": "Optional · you can add several photos",
+        "home.cajas_hint": "Optional · helps confirm the brand and strength",
         "home.photo_one": "1 photo",
         "home.photo_many": "{n} photos",
         "home.submit": "Read prescription",
@@ -421,7 +510,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "common.back": "Back",
         "badge.verified": "VERIFIED INVIMA",
         "badge.unverified": "NOT VERIFIED",
-        "badge.unverified_no_box": "NO BOX: NOT COMPARED",
         "badge.unverified_not_found": "NOT FOUND IN INVIMA",
         "revisar.page_title": "Review your prescription — MediClaro",
         "revisar.title": "Review your prescription",

@@ -2063,3 +2063,17 @@ details.alert-quotes[open] > summary::after {
     break-inside: avoid;
   }
 }
+
+/* A medicine found in INVIMA by ingredient and strength, without a box photo. */
+.badge--registry {
+  background: var(--green-tint);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+/* No box photo: optional, so a quiet note rather than a warning. */
+.flag-note {
+  margin: var(--s-2) 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}

@@ -37,7 +37,7 @@ Four steps on a phone, in Spanish or English:
 - A second, optional Gemini call rewrites FDA label quotes in plain Spanish or English (8 s timeout). Its output is post-checked: it may
   only name the user's medicines, may not call a combination safe, and may not say to stop or change a medicine;
   any failure falls back to the plain alert.
-- FastAPI + Jinja2 (server-rendered, works without JavaScript), SQLite, Pillow, rapidfuzz, 256 pytest tests.
+- FastAPI + Jinja2 (server-rendered, works without JavaScript), SQLite, Pillow, rapidfuzz, 290 pytest tests.
 - Free-tier engineering: per-model quota tracking, model fallback, per-visitor rate limits on the public demo.
 - Design: AHRQ's public-domain Pill Card for the schedule image; GOV.UK's step-by-step pattern for the flow;
   mobile medication apps (Apple Health Medications, Medisafe) for the today-by-time-of-day screens.

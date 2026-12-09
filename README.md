@@ -167,4 +167,4 @@ Medications, Medisafe) for the today-by-time screens (see `docs/DESIGN.md`, `doc
 (code), Claude (planning, review, evaluation, demo video). Built during the event (Dec 7-10, 2026);
 pre-existing: only the open-source libraries and public datasets listed above.
 
-Tests: 256 (`.venv\Scripts\python -m pytest -q`).
+Tests: 290 (`.venv\Scripts\python -m pytest -q`).

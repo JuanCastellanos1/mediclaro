@@ -27,7 +27,9 @@ Generated on **2026-12-08** · Models: `gemini-3.5-flash-lite`, `gemini-3.5-flas
 | Model | Name acc | Strength acc | Frequency acc (rx) | Unsafe silent errors | Schedule correct (rx lines) | Dangerous schedule errors | Flag recall | Mean latency | p90 latency | Requests | Failures | n images |
 | --- | --- | --- | --- | ---: | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
 | `gemini-3.5-flash-lite` | 98% (51/52) | 98% (51/52) | 93% (27/29) | 2 | 100% (29/29) | 0 | 71% (5/7) | 7.82s | 13.47s | 0 | 0 | 20 |
-| `gemini-3.5-flash` | — | — | — | 0 | — | 0 | — | — | — | 0 | 0 | 0 |
+| `gemini-3.5-flash` | — | — | — | — | — | — | — | — | — | 0 | 0 | 0 |
+
+_`gemini-3.5-flash`: no completed run (free-tier quota); the row makes no accuracy claim._
 
 ## 3. Per-kind breakdown — `gemini-3.5-flash-lite`
 

@@ -4,7 +4,7 @@
 
 **Live demo: https://mediclaro.onrender.com** (free plan: the first visit after 15 idle minutes takes about a
 minute to wake up). **In English: https://mediclaro.onrender.com/?lang=en** (ES | EN switch at the top of the
-home screen). No photos at hand? Tap "Try an example", or use the fictional images in [`samples/`](samples/README.md).
+home screen). Demo video: https://youtu.be/REPLACE. No photos at hand? Tap "Try an example", or use the fictional images in [`samples/`](samples/README.md).
 
 MediClaro is a Spanish-first mobile web app for Colombian patients and caregivers. You photograph a
 prescription (*fórmula médica*) and the medicine boxes you were given. MediClaro reads them, checks each
@@ -14,7 +14,8 @@ sure of, and gives you:
 - a daily pill organizer (mañana / mediodía / tarde / noche),
 - a **downloadable schedule image** (phone 1080×1920 for the lock screen, A4 at 300 dpi for the fridge),
 - a calendar file (`.ics`),
-- interaction alerts between your medicines, with the official FDA label text behind each one.
+- interaction alerts between your medicines, with the official FDA label text behind each one, explained in
+  plain Spanish or English.
 
 > Información, no consejo médico. MediClaro never tells anyone to stop or change a medicine.
 
@@ -149,13 +150,21 @@ patient data. All evaluation images are public or synthetic.
 - Few openly licensed photos of Colombian packaging exist; the box eval uses foreign Commons photos plus
   synthetic boxes, so real-world CUM match rates are still unmeasured.
 - The free tier allows ~20 requests/day on the larger Flash models; the app falls back to Flash Lite.
-- The plain-Spanish rewrite of FDA text has passed its tests but has not yet been seen working against
-  the live API (quota); the app shows the base alert when it fails.
+- The plain-language rewrite of FDA text depends on the free-tier quota; it has an 8 s timeout and the app
+  shows the base alert when it fails or times out.
 
 ## How this was built (AI-assistance disclosure)
 
 Code was written mostly by Google Gemini (via a builder agent that returns whole files, which are then
 validated and applied inside the project folder). Claude planned the work, wrote the specs, reviewed
 every diff, fixed review findings and ran the evaluation. A Sonnet worker agent did some routine tasks
-(eval generators, synthetic boxes). Design references: AHRQ Pill Card / My Medicines List and the
-GOV.UK step-by-step pattern (see `docs/DESIGN.md`).
+(eval generators, synthetic boxes). The demo video ([`video/`](video/README.md)) was produced by Claude with
+Playwright (recording the live site), edge-tts (voice-over) and ffmpeg (editing, captions). Design references:
+AHRQ Pill Card / My Medicines List, the GOV.UK step-by-step pattern, and mobile medication apps (Apple Health
+Medications, Medisafe) for the today-by-time screens (see `docs/DESIGN.md`, `docs/gemini-ui-v3.md`).
+
+**Team:** Juan Castellanos (solo): product owner, direction, testing, submission. AI assistants: Gemini
+(code), Claude (planning, review, evaluation, demo video). Built during the event (Dec 7-10, 2026);
+pre-existing: only the open-source libraries and public datasets listed above.
+
+Tests: 256 (`.venv\Scripts\python -m pytest -q`).

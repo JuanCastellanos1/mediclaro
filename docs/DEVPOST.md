@@ -1,11 +1,17 @@
-# Devpost write-up (draft)
+# Devpost write-up
 
 **Name:** MediClaro
 **Tagline:** One photo of a Colombian prescription and your pill boxes → a schedule you verified, a printable
-pill card, and interaction alerts in plain Spanish.
+pill card, and interaction alerts in plain Spanish or English.
 
 **Links:** GitHub https://github.com/JuanCastellanos1/mediclaro · Live demo: https://mediclaro.onrender.com (English: https://mediclaro.onrender.com/?lang=en; "Try an example" runs a fictional prescription; free plan: the first visit after 15 idle minutes takes about a minute) ·
-Video: _YouTube link_
+Video: https://youtu.be/REPLACE
+
+**Team:** Juan Castellanos (solo): product owner, direction, testing, submission. AI assistants: Gemini (code),
+Claude (planning, review, evaluation, demo video).
+
+**Built during the event (Dec 7-10, 2026).** Pre-existing: only the open-source libraries and public datasets
+listed below.
 
 ## Inspiration
 In Colombia, patients leave the EPS pharmacy with a handwritten or printed *fórmula médica* and boxes whose
@@ -22,20 +28,23 @@ Four steps on a phone, in Spanish or English:
 3. **Horario** – a pill organizer (mañana / mediodía / tarde / noche), a downloadable pill-card image (phone
    lock screen or A4 for the fridge) and a calendar file.
 4. **Alertas** – interaction alerts (GRAVE / MODERADA / LEVE) with the official FDA label text behind each one,
-   rewritten in plain Spanish.
+   rewritten in plain Spanish (or English).
 
 ## How we built it
 - **AI where it is needed, code everywhere else.** Gemini (free tier, structured output) reads the photos into
   JSON with a confidence per field. Matching to INVIMA's CUM registry, prescription-vs-box reconciliation,
   frequency parsing, interaction severity (DDInter 2.0) and the schedule image are deterministic, tested code.
-- A second, optional Gemini call rewrites FDA label quotes in plain Spanish. Its output is post-checked: it may
+- A second, optional Gemini call rewrites FDA label quotes in plain Spanish or English (8 s timeout). Its output is post-checked: it may
   only name the user's medicines, may not call a combination safe, and may not say to stop or change a medicine;
   any failure falls back to the plain alert.
-- FastAPI + Jinja2 (server-rendered, works without JavaScript), SQLite, Pillow, rapidfuzz, 200+ pytest tests.
+- FastAPI + Jinja2 (server-rendered, works without JavaScript), SQLite, Pillow, rapidfuzz, 256 pytest tests.
 - Free-tier engineering: per-model quota tracking, model fallback, per-visitor rate limits on the public demo.
-- Design: AHRQ's public-domain Pill Card for the schedule image; GOV.UK's step-by-step pattern for the flow.
+- Design: AHRQ's public-domain Pill Card for the schedule image; GOV.UK's step-by-step pattern for the flow;
+  mobile medication apps (Apple Health Medications, Medisafe) for the today-by-time-of-day screens.
 - **AI assistance:** most code was written by Google Gemini through a builder agent that returns whole files;
-  Claude planned, wrote specs, reviewed every diff, fixed review findings and ran the evaluation.
+  Claude planned, wrote specs, reviewed every diff, fixed review findings and ran the evaluation. The demo
+  video was produced by Claude with Playwright (screen recording of the live site), edge-tts (voice-over) and
+  ffmpeg (editing, captions).
 
 ## Evaluation
 Held-out test split, 20 images (7 good, 4 normal, 9 blurred), Gemini 3.5 Flash Lite – the model the app calls
@@ -57,6 +66,11 @@ Plus 16 synthetic Colombian boxes rendered from real INVIMA rows (reported separ
   app uses Flash Lite first and reports numbers for that model only.
 - Few openly licensed photos of Colombian packaging exist, so we generated labelled synthetic boxes from the
   public registry instead of using photos we had no right to.
+
+- **A real scan exposed a hang.** When Gemini skipped the active ingredient, the name fallback matched ~200
+  registry products and checked each with its own query: Confirm took over two minutes on Render. One grouped
+  query plus an index brought it to about 3 s, and the same fix restored the lost box pairing and the SEVERE
+  alert (regression tests included).
 
 ## Accomplishments
 Zero dangerous schedule errors on the held-out set; an alert feature that never invents an interaction; a

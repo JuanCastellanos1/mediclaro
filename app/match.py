@@ -81,6 +81,30 @@ def _single_ingredient_key(text: str) -> str:
     return " ".join(tokens)
 
 
+# Form and unit words a prescription line name carries ("warfarina 5 mg tableta"). Only used when
+# the line has no active ingredient and its key comes from the written name.
+_NAME_FORM_TOKENS = frozenset(
+    {
+        "tableta", "tabletas", "tab", "comprimido", "comprimidos", "capsula", "capsulas", "cap",
+        "gragea", "grageas", "jarabe", "suspension", "solucion", "gotas", "ampolla", "ampollas",
+        "crema", "unguento", "gel", "parche", "parches", "sobre", "sobres", "polvo", "inyectable",
+        "oral", "recubierta", "recubiertas", "blanda", "blandas", "dura", "duras", "liberacion",
+        "prolongada", "retardada", "masticable", "masticables", "efervescente", "efervescentes",
+        "ml", "mcg", "g", "ui", "x",
+    }
+)
+
+
+def name_key(text: str | None) -> str:
+    """ingredient_key for a written medicine name, without form and unit words."""
+    parts = []
+    for part in ingredient_key(text).split(" + "):
+        kept = [tok for tok in part.split() if tok not in _NAME_FORM_TOKENS]
+        if kept:
+            parts.append(" ".join(kept))
+    return " + ".join(parts)
+
+
 def ingredient_key(text: str | None) -> str:
     """Compute a canonical active-ingredient key, preserving ' + ' for combos."""
     if not text:
@@ -435,20 +459,33 @@ def _box_ingredient_key(box: BoxReading, cum: CumMatch | None) -> str:
     return ingredient_key(box.brand_name.value)
 
 
-def _is_combo_presentation(
-    conn: sqlite3.Connection, expediente: str, consecutivo: str
-) -> bool:
-    if not expediente:
-        return False
-    row = conn.execute(
-        """
-        SELECT COUNT(*) AS cnt
-        FROM cum
-        WHERE expediente = ? AND consecutivocum = ?
-        """,
-        (expediente, consecutivo),
-    ).fetchone()
-    return row is not None and int(row["cnt"]) > 1
+def _combo_presentations(
+    conn: sqlite3.Connection, rows: list[sqlite3.Row]
+) -> set[tuple[str, str]]:
+    """(expediente, consecutivocum) pairs among rows that list more than one active ingredient.
+
+    One grouped query for all candidates: a query per row made POST /confirmar take over a
+    minute when a line had no active ingredient and its name matched ~200 CUM products.
+    """
+    expedientes = sorted(
+        {_row_str(r, "expediente").strip() for r in rows} - {""}
+    )
+    combos: set[tuple[str, str]] = set()
+    for start in range(0, len(expedientes), 500):  # SQLite variable limit
+        chunk = expedientes[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for r in conn.execute(
+            f"""
+            SELECT TRIM(expediente) AS e, TRIM(consecutivocum) AS c
+            FROM cum
+            WHERE expediente IN ({marks})
+            GROUP BY expediente, consecutivocum
+            HAVING COUNT(*) > 1
+            """,
+            chunk,
+        ):
+            combos.add((_row_str(r, "e"), _row_str(r, "c")))
+    return combos
 
 
 def _resolve_line_key_via_cum(
@@ -481,10 +518,11 @@ def _resolve_line_key_via_cum(
         """,
         (prefix,),
     ).fetchall()
+    combos = _combo_presentations(conn, brand_rows)
     for row in brand_rows:
         expediente = _row_str(row, "expediente").strip()
         consecutivo = _row_str(row, "consecutivocum").strip()
-        if _is_combo_presentation(conn, expediente, consecutivo):
+        if (expediente, consecutivo) in combos:
             continue
         resolved = ingredient_key(_row_str(row, "principioactivo"))
         if resolved:
@@ -559,13 +597,9 @@ def reconcile(
 
     line_results: list[LineResult] = []
     for line in result.prescription_lines:
-        raw_key = (
-            ingredient_key(line.active_ingredient.value)
-            if line.active_ingredient.value
-            else ingredient_key(line.name_as_written.value)
-        )
+        raw_key = ingredient_key(line.active_ingredient.value)
         if not raw_key and line.name_as_written.value:
-            raw_key = ingredient_key(line.name_as_written.value)
+            raw_key = name_key(line.name_as_written.value)
         line_key = raw_key
         matched_idx = _find_unused_box(line_key)
 

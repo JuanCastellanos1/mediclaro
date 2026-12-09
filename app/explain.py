@@ -47,6 +47,9 @@ SYSTEM_PROMPT_EN = (
 
 _RETRYABLE_CODES = frozenset({429, 500, 503})
 _MAX_TEXT_LEN = 400
+# Hard cap on one rewrite call. On timeout explain_pairs returns {} and step 4 shows the
+# fixed per-severity text, so a slow Gemini answer never holds the Alerts page.
+EXPLAIN_TIMEOUT_MS = 8000
 
 _SAFETY_CLAIM_RE = re.compile(
     r"\b(?:es\s+segur[oa]|son\s+segur[oa]s|sin\s+riesgo|no\s+hay\s+riesgo|combinacion\s+segura)\b"
@@ -188,6 +191,7 @@ def explain_pairs(
             system_instruction=SYSTEM_PROMPT_EN if lang == "en" else SYSTEM_PROMPT,
             response_mime_type="application/json",
             response_schema=list[PairExplanation],
+            http_options=types.HttpOptions(timeout=EXPLAIN_TIMEOUT_MS),
         )
 
         response: Any = None

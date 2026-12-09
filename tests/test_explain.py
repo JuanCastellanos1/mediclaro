@@ -7,7 +7,7 @@ from typing import Any
 from google.genai import errors
 
 from app import extract
-from app.explain import explain_pairs
+from app.explain import EXPLAIN_TIMEOUT_MS, explain_pairs
 from app.interactions import Interaction, InteractionReport, Medicine
 from app.quota import QuotaTracker
 
@@ -43,6 +43,7 @@ class FakeClient:
 
     def _generate_content(self, *, model: str, contents: Any, config: Any) -> Any:
         self.called_models.append(model)
+        self.last_config = config
         outcome = self._outcomes.pop(0)
         if isinstance(outcome, BaseException):
             raise outcome
@@ -251,3 +252,16 @@ def test_english_guard_rejects_safety_claims_and_dose_changes(text):
 )
 def test_english_guard_allows_plain_warnings(text):
     assert _passes_safety_rules(text)
+
+
+def test_explain_pairs_sets_request_timeout(tmp_path):
+    quota = QuotaTracker(tmp_path / "quota.json")
+    client = FakeClient([_make_response("[]")])
+    explain_pairs(_sample_pairs(), _warfarin_ibuprofen_report(), client=client, quota=quota)
+    assert client.last_config.http_options.timeout == EXPLAIN_TIMEOUT_MS <= 8000
+
+
+def test_explain_pairs_timeout_falls_back_to_base_alerts(tmp_path):
+    quota = QuotaTracker(tmp_path / "quota.json")
+    client = FakeClient([TimeoutError("read timed out")])
+    assert explain_pairs(_sample_pairs(), _warfarin_ibuprofen_report(), client=client, quota=quota) == {}

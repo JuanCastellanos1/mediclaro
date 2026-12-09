@@ -8,6 +8,7 @@ import pytest
 from app.db import connect
 from app.match import (
     ingredient_key,
+    name_key,
     match_box_to_cum,
     parse_strength,
     reconcile,
@@ -619,3 +620,100 @@ def test_brand_name_line_resolves_to_active_ingredient(tmp_path: Path) -> None:
 )
 def test_ingredient_key_drops_cum_notes_and_form_words(cum_text, expected):
     assert ingredient_key(cum_text) == expected
+
+
+def test_brand_lookup_with_many_combo_rows_uses_bounded_queries(
+    tmp_path: Path,
+) -> None:
+    """A line with no active ingredient falls back to its name; when that name matches
+    many combination products, the combo check must not run one query per candidate row
+    (that made POST /confirmar hang for over a minute on the real INVIMA table)."""
+    rows = []
+    for i in range(120):
+        for principio in ("ZZMIXINA", "CAFEINA"):
+            rows.append(
+                _cum_row(
+                    expediente=f"4{i:07d}",
+                    consecutivocum="1",
+                    producto=f"ZZMIX FORTE {i}",
+                    principioactivo=principio,
+                    estadocum="Activo",
+                )
+            )
+    conn = connect(tmp_path / "combo.db")
+    load_cum_rows(conn, rows)
+    try:
+        line = _make_line(name_as_written="ZZMIX", active_ingredient=None)
+        result = ExtractionResult(
+            prescription_image_index=0,
+            prescription_lines=[line],
+            boxes=[],
+            unusable_images=[],
+        )
+        statements: list[str] = []
+        conn.set_trace_callback(statements.append)
+        rec = reconcile(conn, result)
+        conn.set_trace_callback(None)
+        assert rec.lines[0].ingredient_norm == "zzmix"  # every candidate is a combo
+        cum_queries = [s for s in statements if "FROM cum" in s]
+        assert len(cum_queries) <= 5, f"{len(cum_queries)} CUM queries for one line"
+    finally:
+        conn.close()
+
+
+def test_load_cum_rows_indexes_presentation_lookup(tmp_path: Path) -> None:
+    conn = connect(tmp_path / "idx.db")
+    load_cum_rows(conn, [_cum_row(expediente="1", consecutivocum="1")])
+    try:
+        plan = " ".join(
+            str(tuple(r))
+            for r in conn.execute(
+                "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM cum "
+                "WHERE expediente = ? AND consecutivocum = ?",
+                ("1", "1"),
+            )
+        )
+        assert "USING" in plan and "INDEX" in plan, plan
+    finally:
+        conn.close()
+
+
+def test_line_without_ingredient_uses_name_without_form_words(
+    cum_db: sqlite3.Connection,
+) -> None:
+    """Gemini sometimes returns active_ingredient = null; the written name
+    "ibuprofeno 400 mg tableta" must still pair with the ibuprofeno box."""
+    line = _make_line(
+        name_as_written="ibuprofeno 400 mg tableta",
+        active_ingredient=None,
+        strength="400 mg",
+    )
+    box = _make_box(
+        brand_name="Motrin",
+        active_ingredient="Ibuprofeno",
+        strength="400 mg",
+        registro_sanitario="",
+    )
+    result = ExtractionResult(
+        prescription_image_index=0,
+        prescription_lines=[line],
+        boxes=[box],
+        unusable_images=[],
+    )
+    rec = reconcile(cum_db, result)
+    assert rec.lines[0].ingredient_norm == "ibuprofeno"
+    assert rec.lines[0].box is box
+    assert "MISSING_BOX" not in rec.lines[0].flags
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("warfarina 5 mg tableta", "warfarina"),
+        ("omeprazol 20 mg cápsula", "omeprazol"),
+        ("LIPITOR", "lipitor"),
+        ("losartán + hidroclorotiazida 50/12.5 mg tabletas", "losartan + hidroclorotiazida"),
+    ],
+)
+def test_name_key_drops_form_words(name: str, expected: str) -> None:
+    assert name_key(name) == expected

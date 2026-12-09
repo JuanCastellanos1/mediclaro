@@ -108,7 +108,12 @@ def medicines_from(
         line = result.line
         name = line.name_as_written.value
         active = line.active_ingredient.value
-        ingredient = result.cum.principioactivo if result.cum is not None else active or name
+        ingredient = (
+            result.cum.principioactivo
+            if result.cum is not None
+            # no active ingredient read: use the key reconcile derived from the name
+            else active or result.ingredient_norm or name
+        )
         medicines.append(
             Medicine(
                 label=name or active or i18n.t(lang, "med.line_fallback", n=line.line_no),

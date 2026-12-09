@@ -126,6 +126,33 @@ def test_medicines_from_uses_cum_ingredient_and_includes_only_extra_boxes():
     ]
 
 
+def test_medicines_from_line_without_ingredient_or_cum_uses_reconciled_key():
+    """active_ingredient = null and no CUM match: "warfarina 5 mg tableta" must reach
+    DDInter as "warfarina", or the SEVERE warfarina + ibuprofeno alert is lost."""
+    blank = FieldValue(value=None, confidence="high", unreadable=False)
+    name = FieldValue(value="warfarina 5 mg tableta", confidence="high", unreadable=False)
+    line = PrescriptionLine(
+        line_no=1,
+        name_as_written=name,
+        active_ingredient=blank,
+        strength=blank,
+        form=blank,
+        dose=blank,
+        frequency=blank,
+        duration=blank,
+        instructions=blank,
+    )
+    reconciliation = Reconciliation(
+        lines=[LineResult(line, None, None, ["MISSING_BOX"], "warfarina")],
+        extra_boxes=[],
+        all_boxes=[],
+    )
+
+    assert medicines_from(reconciliation) == [
+        Medicine("warfarina 5 mg tableta", 1, "warfarina"),
+    ]
+
+
 def test_major_alert_preserves_medicine_order(conn):
     ibuprofen = Medicine("Ibuprofeno", 1, "ibuprofeno")
     warfarin = Medicine("Warfarina", 2, "warfarina")

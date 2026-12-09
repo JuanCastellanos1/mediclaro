@@ -277,6 +277,10 @@ def load_cum_rows(
         conn.execute(
             'CREATE INDEX idx_cum_principio_norm ON cum("principio_norm")'
         )
+        # match._combo_presentations groups by presentation
+        conn.execute(
+            'CREATE INDEX idx_cum_presentation ON cum("expediente", "consecutivocum")'
+        )
         if "atc" in all_cols:
             conn.execute('CREATE INDEX idx_cum_atc ON cum("atc")')
 

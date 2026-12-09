@@ -122,7 +122,7 @@ def test_medicines_from_uses_cum_ingredient_and_includes_only_extra_boxes():
 
     assert medicines_from(reconciliation) == [
         Medicine("Nombre en la fórmula", 1, "WARFARINA"),
-        Medicine("Ibuprofeno", None, "Ibuprofeno"),
+        Medicine("Ibuprofeno", None, "ibuprofeno"),
     ]
 
 
@@ -263,3 +263,42 @@ def test_extraction_spec_pairs_in_real_db():
             expected_unclassified = [expected] if expected == "Unknown" else []
             assert [alert.level for alert in report.alerts] == expected_alerts, (a, b)
             assert [item.level for item in report.unclassified] == expected_unclassified, (a, b)
+
+
+def test_combo_line_reaches_ddinter_component_by_component(conn):
+    """A combination read as "losartán, ibuprofeno" (comma, no CUM match) is checked per
+    component: the reconciled key splits it, the raw text would not."""
+    blank = FieldValue(value=None, confidence="high", unreadable=False)
+    line = PrescriptionLine(
+        line_no=1,
+        name_as_written=FieldValue(value="combo", confidence="high", unreadable=False),
+        active_ingredient=FieldValue(
+            value="warfarina, losartán", confidence="high", unreadable=False
+        ),
+        strength=blank,
+        form=blank,
+        dose=blank,
+        frequency=blank,
+        duration=blank,
+        instructions=blank,
+    )
+    reconciliation = Reconciliation(
+        lines=[LineResult(line, None, None, ["MISSING_BOX"], "warfarina + losartan")],
+        extra_boxes=[],
+        all_boxes=[],
+    )
+    (medicine,) = medicines_from(reconciliation)
+    assert medicine.ingredient == "warfarina + losartan"
+    assert resolve_ddinter(conn, medicine.ingredient) == [
+        ("DDInter1951", "Warfarin"),
+        ("DDInter1095", "Losartan"),
+    ]
+
+    report = find_interactions(conn, [medicine, Medicine("Ibuprofeno", 2, "ibuprofeno")])
+    assert [alert.level for alert in report.alerts] == ["Major"]
+
+
+def test_indapamida_has_a_ddinter_alias():
+    from app.interactions import load_aliases
+
+    assert load_aliases()["indapamida"] == "Indapamide"

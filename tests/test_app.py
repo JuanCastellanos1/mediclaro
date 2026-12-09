@@ -614,3 +614,37 @@ def test_horario_png_rejects_too_many_lines():
     confirmed_json = ExtractionResult.model_validate(data).model_dump_json()
     resp = client.post("/horario.png", data={"confirmed_json": confirmed_json, "size": "phone"})
     assert resp.status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("with_box", "expected", "absent"),
+    [
+        (False, "SIN CAJA: NO SE COMPARÓ", "NO ENCONTRADO EN INVIMA"),
+        (True, "NO ENCONTRADO EN INVIMA", "SIN CAJA: NO SE COMPARÓ"),
+    ],
+)
+def test_revisar_says_why_a_line_is_not_verified(tmp_path, monkeypatch, with_box, expected, absent):
+    db_file = _make_tmp_cum_db(tmp_path)
+    original_connect = app_db.connect
+    monkeypatch.setattr(app_db, "connect", lambda: original_connect(db_file))
+
+    data = _sample_extraction_dict()
+    data["prescription_lines"][0]["name_as_written"]["value"] = "Xyzzolina 10 mg"
+    data["prescription_lines"][0]["active_ingredient"]["value"] = "xyzzolina"
+    if with_box:
+        box = data["boxes"][0]
+        box["brand_name"]["value"] = "Xyzzolina"
+        box["active_ingredient"]["value"] = "xyzzolina"
+        box["registro_sanitario"]["value"] = None
+    else:
+        data["boxes"] = []
+    extraction = ExtractionResult.model_validate(data)
+    monkeypatch.setattr(app_pipeline, "extract", lambda images: (extraction, "gemini-fake-flash"))
+
+    response = client.post(
+        "/analizar",
+        files={"formula": ("formula.png", _small_png_bytes(), "image/png")},
+    )
+    assert response.status_code == 200
+    assert expected in response.text
+    assert absent not in response.text

@@ -310,8 +310,10 @@
                   </div>
                   {% if lr.cum is not none %}
                   <span class="badge badge--verified stamp--compact">{{ t("badge.verified") }}</span>
+                  {% elif lr.box is none %}
+                  <span class="badge badge--unverified stamp--compact">{{ t("badge.unverified_no_box") }}</span>
                   {% else %}
-                  <span class="badge badge--unverified stamp--compact">{{ t("badge.unverified") }}</span>
+                  <span class="badge badge--unverified stamp--compact">{{ t("badge.unverified_not_found") }}</span>
                   {% endif %}
                 </div>
                 <p class="confirmed-meta mono">

@@ -11,6 +11,8 @@ from app.match import (
     name_key,
     match_box_to_cum,
     parse_strength,
+    parse_strengths,
+    reading_ingredient_key,
     reconcile,
     same_strength,
 )
@@ -717,3 +719,185 @@ def test_line_without_ingredient_uses_name_without_form_words(
 )
 def test_name_key_drops_form_words(name: str, expected: str) -> None:
     assert name_key(name) == expected
+
+
+# --- Combination products (valsartán + indapamida, losartán + HCTZ, ...) -----------------
+
+_COMBOS = [
+    # expediente, producto, registro, [(principio, cantidad)], estado
+    ("40001001", "CARDIK - IN 160/2.5", "INVIMA 2023M-0018125-R1",
+     [("VALSARTAN", "160"), ("INDAPAMIDA", "2.5")], "Activo"),
+    ("40001002", "CARDIK 160", "INVIMA 2023M-0018120-R1", [("VALSARTAN", "160")], "Activo"),
+    ("40001003", "LOSARTAN + HIDROCLOROTIAZIDA 50/12.5 MG", "INVIMA 2021M-0011111",
+     [("LOSARTAN POTASICO", "50"), ("HIDROCLOROTIAZIDA", "12.5")], "Activo"),
+    ("40001004", "VALSARTAN HIDROCLOROTIAZIDA 160/12.5", "INVIMA 2021M-0022222",
+     [("VALSARTAN", "160"), ("HIDROCLOROTIAZIDA", "12.5")], "Activo"),
+    ("40001005", "AMLODIPINO VALSARTAN 5/160", "INVIMA 2021M-0033333",
+     [("AMLODIPINO BESILATO", "5"), ("VALSARTAN", "160")], "Activo"),
+    ("40001006", "LOSARTAN 50 MG", "INVIMA 2021M-0044444", [("LOSARTAN POTASICO", "50")], "Activo"),
+]
+
+
+@pytest.fixture()
+def combo_db(tmp_path: Path) -> sqlite3.Connection:
+    conn = connect(tmp_path / "combo.db")
+    rows = []
+    for expediente, producto, registro, parts, estado in _COMBOS:
+        for principio, cantidad in parts:
+            rows.append(
+                _cum_row(
+                    expediente=expediente,
+                    consecutivocum="1",
+                    producto=producto,
+                    principioactivo=principio,
+                    cantidad=cantidad,
+                    unidadmedida="mg",
+                    registrosanitario=registro,
+                    estadocum=estado,
+                )
+            )
+    load_cum_rows(conn, rows)
+    yield conn
+    conn.close()
+
+
+def _combo_result(line: PrescriptionLine, boxes: list[BoxReading]) -> ExtractionResult:
+    return ExtractionResult(
+        prescription_image_index=0,
+        prescription_lines=[line],
+        boxes=boxes,
+        unusable_images=[],
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Valsartán + Indapamida", "valsartan + indapamida"),
+        ("valsartán, indapamida", "valsartan + indapamida"),
+        ("Losartán/Hidroclorotiazida", "losartan + hidroclorotiazida"),
+        ("valsartán e indapamida", "valsartan + indapamida"),
+        ("amlodipino y valsartán", "amlodipino + valsartan"),
+        ("valsartan + indapamida tableta recubierta", "valsartan + indapamida"),
+        ("Losartán potásico", "losartan"),
+    ],
+)
+def test_reading_ingredient_key_splits_combinations(text: str, expected: str) -> None:
+    assert reading_ingredient_key(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("160 mg + 2,5 mg", [(160.0, "mg"), (2.5, "mg")]),
+        ("160/2.5 mg", [(160.0, "mg"), (2.5, "mg")]),
+        ("50 mg/12.5 mg", [(50.0, "mg"), (12.5, "mg")]),
+        ("100 mg/5 ml", [(100.0, "mg")]),
+        ("500 mg", [(500.0, "mg")]),
+        (None, []),
+    ],
+)
+def test_parse_strengths_reads_every_amount(text, expected) -> None:
+    assert parse_strengths(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("brand", "active", "strength", "expected_producto"),
+    [
+        ("Cardik-IN", "Valsartán + Indapamida", "160 mg / 2.5 mg", "CARDIK - IN 160/2.5"),
+        ("Cardik-IN", "Valsartan Indapamida", "160/2,5 mg", "CARDIK - IN 160/2.5"),
+        ("Genérico", "Losartán, Hidroclorotiazida", "50/12.5 mg",
+         "LOSARTAN + HIDROCLOROTIAZIDA 50/12.5 MG"),
+        ("Genérico", "Valsartán + Hidroclorotiazida", "160 mg + 12.5 mg",
+         "VALSARTAN HIDROCLOROTIAZIDA 160/12.5"),
+        ("Genérico", "Amlodipino/Valsartán", "5 mg/160 mg", "AMLODIPINO VALSARTAN 5/160"),
+    ],
+)
+def test_combo_box_matches_whole_presentation(
+    combo_db: sqlite3.Connection, brand, active, strength, expected_producto
+) -> None:
+    box = _make_box(
+        brand_name=brand, active_ingredient=active, strength=strength, registro_sanitario=None
+    )
+    cum = match_box_to_cum(combo_db, box)
+    assert cum is not None
+    assert cum.producto == expected_producto
+    assert len(cum.strengths) == 2
+
+
+def test_combo_box_never_matches_single_ingredient_product(
+    combo_db: sqlite3.Connection,
+) -> None:
+    # The old fuzzy path paired this box with "CARDIK 160" (valsartán alone).
+    box = _make_box(
+        brand_name="CARDIK - IN 160/2.5",
+        active_ingredient="Valsartán + Indapamida",
+        strength="160 mg / 1.5 mg",
+        registro_sanitario=None,
+    )
+    assert match_box_to_cum(combo_db, box) is None
+
+
+def test_combo_line_with_box_is_verified_and_unflagged(combo_db: sqlite3.Connection) -> None:
+    line = _make_line(
+        name_as_written="valsartan + indapamida tableta recubierta",
+        active_ingredient=None,
+        strength="160 mg + 2.5 mg",
+        frequency="1 al día",
+    )
+    box = _make_box(
+        brand_name="Cardik-IN",
+        active_ingredient="valsartán + indapamida",
+        strength="160/2.5 mg",
+        registro_sanitario=None,
+    )
+    rec = reconcile(combo_db, _combo_result(line, [box]))
+    assert rec.lines[0].cum is not None
+    assert rec.lines[0].flags == []
+    assert rec.lines[0].ingredient_norm == "valsartan + indapamida"
+
+
+def test_combo_line_naming_one_amount_is_not_a_mismatch(combo_db: sqlite3.Connection) -> None:
+    line = _make_line(
+        name_as_written="Losartán/Hidroclorotiazida",
+        active_ingredient="losartán potásico, hidroclorotiazida",
+        strength="50 mg",
+    )
+    box = _make_box(
+        brand_name="Genérico",
+        active_ingredient="Losartán + Hidroclorotiazida",
+        strength=None,
+        registro_sanitario="INVIMA 2021M-0011111",
+    )
+    rec = reconcile(combo_db, _combo_result(line, [box]))
+    assert rec.lines[0].cum is not None
+    assert "STRENGTH_MISMATCH" not in rec.lines[0].flags
+
+
+def test_combo_line_strength_mismatch_compares_every_amount(
+    combo_db: sqlite3.Connection,
+) -> None:
+    line = _make_line(
+        name_as_written="valsartán + hidroclorotiazida",
+        active_ingredient="valsartán + hidroclorotiazida",
+        strength="160 mg + 25 mg",
+    )
+    box = _make_box(
+        brand_name="Genérico",
+        active_ingredient="Valsartán + Hidroclorotiazida",
+        strength="160/12.5 mg",
+        registro_sanitario=None,
+    )
+    rec = reconcile(combo_db, _combo_result(line, [box]))
+    assert "STRENGTH_MISMATCH" in rec.lines[0].flags
+
+
+def test_combo_line_without_box_is_missing_box_only(combo_db: sqlite3.Connection) -> None:
+    line = _make_line(
+        name_as_written="valsartan + indapamida tableta recubierta",
+        active_ingredient="valsartán, indapamida",
+        strength="160 mg + 2.5 mg",
+    )
+    rec = reconcile(combo_db, _combo_result(line, []))
+    assert rec.lines[0].flags == ["MISSING_BOX"]
+    assert rec.lines[0].ingredient_norm == "valsartan + indapamida"

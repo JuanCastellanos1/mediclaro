@@ -406,6 +406,9 @@ def _build_revisar_context(
                 "med_label": med_label,
                 "name_needs_review": (line_no, "name_as_written") in items_by_key,
                 "verified": lr.cum is not None,
+                "unverified_key": (
+                    "badge.unverified_no_box" if lr.box is None else "badge.unverified_not_found"
+                ),
                 "other_flags": other_flags,
                 "fields": fields,
             }

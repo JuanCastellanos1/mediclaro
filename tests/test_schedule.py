@@ -336,3 +336,26 @@ def test_build_schedule_uses_night_from_instructions() -> None:
     line = _make_line(name="Lipitor", frequency="1 vez al día", instructions="en la noche")
     schedule = build_schedule([line])
     assert [d.time.strftime("%H:%M") for d in schedule.doses] == ["20:00"]
+
+
+@pytest.mark.parametrize(
+    "raw_input",
+    [
+        "1 al día",
+        "1 tableta diaria",
+        "una diaria",
+        "cada día",
+        "todos los días",
+        "diario",
+    ],
+)
+def test_parse_frequency_other_once_daily_wordings(raw_input: str) -> None:
+    parsed = parse_frequency(raw_input)
+    assert parsed.times == [time(8, 0)]
+    assert parsed.needs_review is False
+
+
+def test_parse_frequency_daily_wording_does_not_override_an_interval() -> None:
+    parsed = parse_frequency("cada 8 horas, todos los días")
+    assert parsed.times == parse_frequency("cada 8 horas").times
+    assert parsed.needs_review is False

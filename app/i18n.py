@@ -183,6 +183,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "common.back": "Atrás",
         "badge.verified": "VERIFICADO INVIMA",
         "badge.unverified": "NO VERIFICADO",
+        "badge.unverified_no_box": "SIN CAJA: NO SE COMPARÓ",
+        "badge.unverified_not_found": "NO ENCONTRADO EN INVIMA",
         "revisar.page_title": "Revisar su fórmula — MediClaro",
         "revisar.title": "Revisar su fórmula",
         "revisar.lead": (
@@ -419,6 +421,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "common.back": "Back",
         "badge.verified": "VERIFIED INVIMA",
         "badge.unverified": "NOT VERIFIED",
+        "badge.unverified_no_box": "NO BOX: NOT COMPARED",
+        "badge.unverified_not_found": "NOT FOUND IN INVIMA",
         "revisar.page_title": "Review your prescription — MediClaro",
         "revisar.title": "Review your prescription",
         "revisar.lead": (

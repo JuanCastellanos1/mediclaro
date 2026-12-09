@@ -58,6 +58,13 @@ _ONCE_NIGHT_SEARCH_RE = re.compile(
 _ONCE_DAILY_SEARCH_RE = re.compile(
     r"\b(?:1|una)\s+vez\s+(?:al\s+dia|diaria|por\s+dia)\b"
 )
+# Other ways a once-a-day dose is written: "1 al día", "1 tableta diaria", "cada día",
+# "todos los días", "diario". Plural "diarias" is left out ("2 tabletas diarias" is ambiguous).
+_DAILY_SEARCH_RE = re.compile(
+    r"\b(?:1\s+(?:(?:tableta|tab|capsula|comprimido|gragea|sobre)\s+)?"
+    r"(?:al\s+dia|diaria|diario|por\s+dia|cada\s+dia)"
+    r"|cada\s+dia|todos\s+los\s+dias|diariamente|diaria|diario)\b"
+)
 _TWICE_DAILY_SEARCH_RE = re.compile(
     r"\b(?:2|dos)\s+veces\s+(?:al\s+dia|diarias|por\s+dia)\b"
 )
@@ -264,6 +271,11 @@ def parse_frequency(
         used_spans.append((start, end))
         parts = [int(p.strip()) for p in match.group(0).split("-")]
         matched_outcomes.add(_dash_pattern_offsets(parts))
+
+    # Looser once-a-day wordings count only when nothing more specific was written:
+    # "cada 8 horas, todos los días" is every 8 hours, not also once a day.
+    if not matched_outcomes and _DAILY_SEARCH_RE.search(norm_nums):
+        matched_outcomes.add((2,))
 
     if len(matched_outcomes) > 1:
         return ParsedFrequency(

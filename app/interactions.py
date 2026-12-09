@@ -11,7 +11,7 @@ from itertools import combinations, product
 from pathlib import Path
 
 from app import i18n
-from app.match import Reconciliation, ingredient_key
+from app.match import Reconciliation, ingredient_key, reading_ingredient_key
 
 _LEVEL_KEY: dict[str, str] = {
     "Major": "level.major",
@@ -111,8 +111,9 @@ def medicines_from(
         ingredient = (
             result.cum.principioactivo
             if result.cum is not None
-            # no active ingredient read: use the key reconcile derived from the name
-            else active or result.ingredient_norm or name
+            # reconcile's key splits combinations written "a, b" or "a/b" and falls back to
+            # the written name when no active ingredient was read
+            else result.ingredient_norm or active or name
         )
         medicines.append(
             Medicine(
@@ -133,7 +134,11 @@ def medicines_from(
                     or i18n.t(lang, "med.box_fallback", n=box.image_index + 1)
                 ),
                 line_no=None,
-                ingredient=result.cum.principioactivo if result.cum is not None else active,
+                ingredient=(
+                    result.cum.principioactivo
+                    if result.cum is not None
+                    else reading_ingredient_key(active) or active
+                ),
             )
         )
     return medicines

@@ -5,7 +5,7 @@ import re
 import sqlite3
 import unicodedata
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from rapidfuzz import fuzz
@@ -95,14 +95,37 @@ _NAME_FORM_TOKENS = frozenset(
 )
 
 
+# Combinations read from a photo come written as "valsartán + indapamida", "losartán/HCTZ",
+# "amlodipino, valsartán" or "valsartán e indapamida". CUM text is not split this way: its
+# principioactivo uses "/" and " Y " inside single ingredients ("ENOXAPARINA 40 MG/0.4 ML").
+_READING_SPLIT_RE = re.compile(r"\+|,|;|/|\s+(?:y|e)\s+", re.IGNORECASE)
+_READING_DROP_TOKENS = _NAME_FORM_TOKENS | {"mg"}
+
+
+def reading_ingredient_key(text: str | None) -> str:
+    """ingredient_key for text read from a photo (a name or an active ingredient).
+
+    Splits combinations on + / , ; "y" and "e", drops form and unit words, and lists each
+    ingredient once.
+    """
+    if not text:
+        return ""
+    parts: list[str] = []
+    for raw_part in _READING_SPLIT_RE.split(text):
+        kept = [
+            tok
+            for tok in _single_ingredient_key(raw_part).split()
+            if tok not in _READING_DROP_TOKENS
+        ]
+        part = " ".join(kept)
+        if part and part not in parts:
+            parts.append(part)
+    return " + ".join(parts)
+
+
 def name_key(text: str | None) -> str:
     """ingredient_key for a written medicine name, without form and unit words."""
-    parts = []
-    for part in ingredient_key(text).split(" + "):
-        kept = [tok for tok in part.split() if tok not in _NAME_FORM_TOKENS]
-        if kept:
-            parts.append(" ".join(kept))
-    return " + ".join(parts)
+    return reading_ingredient_key(text)
 
 
 def ingredient_key(text: str | None) -> str:
@@ -161,6 +184,51 @@ def parse_strength(text: str | None) -> tuple[float, str] | None:
     return _normalize_unit_and_value(value, raw_unit)
 
 
+def parse_strengths(text: str | None) -> list[tuple[float, str]]:
+    """Every amount in a strength string, for combinations ("160 mg + 2,5 mg", "160/2.5 mg").
+
+    An amount written without a unit takes the unit of the next amount that has one, or else
+    of the previous one ("160/2.5 mg" -> 160 mg and 2.5 mg).
+    """
+    if not text:
+        return []
+    raw: list[tuple[float, str]] = []
+    for match in _STRENGTH_RE.finditer(text):
+        try:
+            value = float(match.group(1).replace(",", "."))
+        except ValueError:
+            continue
+        unit = (match.group(2) or "").strip()
+        # "100 mg/5 ml" is one strength per volume, not two ingredients.
+        if text[: match.start()].rstrip().endswith("/") and unit.lower().rstrip(".") in {
+            "ml", "l", "g", "gr",
+        }:
+            continue
+        raw.append((value, unit))
+    units = [unit for _, unit in raw]
+    for i, unit in enumerate(units):
+        if not unit:
+            later = next((u for u in units[i + 1 :] if u), "")
+            earlier = next((u for u in reversed(units[:i]) if u), "")
+            units[i] = later or earlier
+    return [_normalize_unit_and_value(value, unit) for (value, _), unit in zip(raw, units)]
+
+
+def same_strength_set(
+    a: list[tuple[float, str]], b: list[tuple[float, str]]
+) -> bool:
+    """True when two lists of strengths hold the same amounts, in any order."""
+    if len(a) != len(b):
+        return False
+    remaining = list(b)
+    for strength in a:
+        hit = next((s for s in remaining if same_strength(strength, s)), None)
+        if hit is None:
+            return False
+        remaining.remove(hit)
+    return True
+
+
 def strength_from_cum(
     row: Mapping[str, Any] | sqlite3.Row,
 ) -> tuple[float, str] | None:
@@ -207,6 +275,8 @@ class CumMatch:
     atc: str
     method: Literal["registro", "fuzzy"]
     score: float
+    # One per active ingredient of the presentation; a single item for one-ingredient products.
+    strengths: list[tuple[float, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -237,17 +307,24 @@ def _row_str(row: sqlite3.Row, col: str) -> str:
     return "" if val is None else str(val)
 
 
-def _combined_principio(conn: sqlite3.Connection, row: sqlite3.Row) -> str:
-    """Return all active ingredients for the CUM presentation (handles combos)."""
+def _presentation(
+    conn: sqlite3.Connection, row: sqlite3.Row
+) -> tuple[str, list[tuple[float, str]]]:
+    """All active ingredients of the row's CUM presentation and one strength per ingredient.
+
+    A combination has one CUM row per ingredient under the same (expediente, consecutivocum).
+    """
     expediente = _row_str(row, "expediente").strip()
     consecutivo = _row_str(row, "consecutivocum").strip()
     fallback = _row_str(row, "principioactivo").strip()
+    own_strength = strength_from_cum(row)
+    fallback_strengths = [own_strength] if own_strength is not None else []
     if not expediente:
-        return fallback
+        return fallback, fallback_strengths
 
     rows = conn.execute(
         """
-        SELECT principioactivo
+        SELECT principioactivo, cantidad, unidadmedida
         FROM cum
         WHERE expediente = ? AND consecutivocum = ?
         """,
@@ -256,13 +333,19 @@ def _combined_principio(conn: sqlite3.Connection, row: sqlite3.Row) -> str:
 
     seen: set[str] = set()
     parts: list[str] = []
+    strengths: list[tuple[float, str]] = []
     for r in rows:
         val = _row_str(r, "principioactivo").strip()
         key = ingredient_key(val) or normalize(val)
         if val and key not in seen:
             seen.add(key)
             parts.append(val)
-    return " + ".join(parts) if parts else fallback
+            strength = strength_from_cum(r)
+            if strength is not None:
+                strengths.append(strength)
+    if not parts:
+        return fallback, fallback_strengths
+    return " + ".join(parts), strengths
 
 
 def _build_cum_match(
@@ -271,17 +354,19 @@ def _build_cum_match(
     method: Literal["registro", "fuzzy"],
     score: float,
 ) -> CumMatch:
+    principioactivo, strengths = _presentation(conn, row)
     return CumMatch(
         expediente=_row_str(row, "expediente"),
         consecutivocum=_row_str(row, "consecutivocum"),
         producto=_row_str(row, "producto"),
-        principioactivo=_combined_principio(conn, row),
+        principioactivo=principioactivo,
         strength=strength_from_cum(row),
         registrosanitario=_row_str(row, "registrosanitario"),
         estadocum=_row_str(row, "estadocum"),
         atc=_row_str(row, "atc"),
         method=method,
         score=score,
+        strengths=strengths,
     )
 
 
@@ -432,13 +517,134 @@ def _match_by_fuzzy(
     )
 
 
+def _parts_match(box_parts: list[str], cum_parts: list[str]) -> bool:
+    """Each box ingredient pairs with a different CUM ingredient of the same presentation.
+
+    A box part matches when its words are all in the CUM ingredient ("amlodipino" in
+    "amlodipino besilato") or the two are near-identical spellings.
+    """
+    if len(box_parts) != len(cum_parts):
+        return False
+    remaining = list(cum_parts)
+    for part in box_parts:
+        tokens = set(part.split())
+        hit = next(
+            (
+                c
+                for c in remaining
+                if tokens <= set(c.split()) or fuzz.ratio(part, c) >= _FUZZY_SCORE_THRESHOLD
+            ),
+            None,
+        )
+        if hit is None:
+            return False
+        remaining.remove(hit)
+    return True
+
+
+def _box_combo_parts(box: BoxReading) -> list[str]:
+    key = reading_ingredient_key(box.active_ingredient.value)
+    return [p for p in key.split(" + ") if p] if key else []
+
+
+def _match_combo(
+    conn: sqlite3.Connection,
+    box: BoxReading,
+    box_parts: list[str],
+    box_strengths: list[tuple[float, str]],
+) -> CumMatch | None:
+    """Match a combination box to a CUM presentation with the same ingredients and strengths.
+
+    Single-ingredient matching would pair "CARDIK-IN 160/2.5" (valsartán + indapamida) with
+    "CARDIK 160" (valsartán alone), so a combination is only matched as a whole presentation.
+    """
+    brand_norm = normalize(box.brand_name.value or "")
+    search_tokens = [
+        tok for tok in (box_parts[0].split() if box_parts else brand_norm.split()) if len(tok) >= 4
+    ][:1]
+    if not search_tokens:
+        return None
+    pattern = f"%{_escape_like(search_tokens[0])}%"
+    candidates = conn.execute(
+        """
+        SELECT DISTINCT expediente, consecutivocum
+        FROM cum
+        WHERE principio_norm LIKE ? ESCAPE '\\' OR producto_norm LIKE ? ESCAPE '\\'
+        LIMIT ?
+        """,
+        (pattern, pattern, _FUZZY_CANDIDATE_LIMIT),
+    ).fetchall()
+    keys = {
+        (_row_str(r, "expediente").strip(), _row_str(r, "consecutivocum").strip())
+        for r in candidates
+    }
+    expedientes = sorted({e for e, _ in keys} - {""})
+
+    groups: dict[tuple[str, str], list[sqlite3.Row]] = {}
+    for start in range(0, len(expedientes), 500):  # SQLite variable limit
+        chunk = expedientes[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for r in conn.execute(f"SELECT * FROM cum WHERE expediente IN ({marks})", chunk):
+            key = (_row_str(r, "expediente").strip(), _row_str(r, "consecutivocum").strip())
+            if key in keys:
+                groups.setdefault(key, []).append(r)
+
+    best_row: sqlite3.Row | None = None
+    best_rank: tuple[float, int] = (-1.0, -1)
+    for rows in groups.values():
+        cum_parts: list[str] = []
+        cum_strengths: list[tuple[float, str]] = []
+        for r in rows:
+            part = ingredient_key(_row_str(r, "principioactivo"))
+            if part and part not in cum_parts:
+                cum_parts.append(part)
+                strength = strength_from_cum(r)
+                if strength is not None:
+                    cum_strengths.append(strength)
+        if len(cum_parts) < 2:
+            continue
+        if box_parts and not _parts_match(box_parts, cum_parts):
+            continue
+        if box_strengths and not same_strength_set(box_strengths, cum_strengths):
+            continue
+        if not box_strengths and len(box_parts) != len(cum_parts):
+            continue
+        brand_score = (
+            float(fuzz.token_set_ratio(brand_norm, _row_str(rows[0], "producto_norm")))
+            if brand_norm
+            else 0.0
+        )
+        # Without readable ingredients or without strengths, only the brand name ties the
+        # box to one presentation: require it to be close.
+        if (not box_parts or not box_strengths) and brand_score < _FUZZY_SCORE_THRESHOLD:
+            continue
+        is_activo = 1 if any(_row_str(r, "estadocum").strip() == "Activo" for r in rows) else 0
+        rank = (brand_score, is_activo)
+        if rank > best_rank:
+            best_rank = rank
+            best_row = rows[0]
+
+    if best_row is None:
+        logger.debug("No combination CUM match for box %s", box.image_index)
+        return None
+    return _build_cum_match(conn, best_row, method="fuzzy", score=max(best_rank[0], 0.0))
+
+
 def match_box_to_cum(
     conn: sqlite3.Connection, box: BoxReading
 ) -> CumMatch | None:
-    """Match a BoxReading to an INVIMA CUM row by registro sanitario or fuzzy fallback."""
+    """Match a BoxReading to an INVIMA CUM row by registro sanitario or fuzzy fallback.
+
+    A box that reads as a combination (two or more ingredients or strengths) is matched as a
+    whole CUM presentation and never falls back to a single-ingredient product.
+    """
     reg_match = _match_by_registro(conn, box)
     if reg_match is not None:
         return reg_match
+    box_parts = _box_combo_parts(box)
+    box_strengths = parse_strengths(box.strength.value)
+    if len(box_parts) >= 2 or len(box_strengths) >= 2:
+        return _match_combo(conn, box, box_parts if len(box_parts) >= 2 else [], box_strengths)
     return _match_by_fuzzy(conn, box)
 
 
@@ -453,10 +659,10 @@ def _box_ingredient_key(box: BoxReading, cum: CumMatch | None) -> str:
         key = ingredient_key(cum.principioactivo)
         if key:
             return key
-    key = ingredient_key(box.active_ingredient.value)
+    key = reading_ingredient_key(box.active_ingredient.value)
     if key:
         return key
-    return ingredient_key(box.brand_name.value)
+    return reading_ingredient_key(box.brand_name.value)
 
 
 def _combo_presentations(
@@ -563,6 +769,27 @@ def _box_needs_review(box: BoxReading) -> bool:
     return any(_needs_review_field(f) for f in checked_fields)
 
 
+def _strengths_disagree(
+    line: PrescriptionLine, box: BoxReading, cum: CumMatch | None
+) -> bool:
+    """True when the prescription and the box (or its CUM presentation) give different strengths.
+
+    Combinations compare every amount; a prescription that names only one amount of a
+    combination ("valsartán/indapamida 160 mg") disagrees only if that amount is not on the box.
+    """
+    line_strengths = parse_strengths(line.strength.value)
+    box_strengths = parse_strengths(box.strength.value)
+    if not box_strengths and cum is not None:
+        box_strengths = cum.strengths or ([cum.strength] if cum.strength else [])
+    if not line_strengths or not box_strengths:
+        return False
+    if len(line_strengths) == 1 and len(box_strengths) == 1:
+        return not same_strength(line_strengths[0], box_strengths[0])
+    if len(line_strengths) == 1:
+        return not any(same_strength(line_strengths[0], s) for s in box_strengths)
+    return not same_strength_set(line_strengths, box_strengths)
+
+
 def reconcile(
     conn: sqlite3.Connection, result: ExtractionResult
 ) -> Reconciliation:
@@ -597,7 +824,7 @@ def reconcile(
 
     line_results: list[LineResult] = []
     for line in result.prescription_lines:
-        raw_key = ingredient_key(line.active_ingredient.value)
+        raw_key = reading_ingredient_key(line.active_ingredient.value)
         if not raw_key and line.name_as_written.value:
             raw_key = name_key(line.name_as_written.value)
         line_key = raw_key
@@ -624,15 +851,7 @@ def reconcile(
             if paired_cum is None:
                 line_flags.append("NOT_VERIFIED")
 
-            line_strength = parse_strength(line.strength.value)
-            box_strength = parse_strength(paired_box.strength.value)
-            if box_strength is None and paired_cum is not None:
-                box_strength = paired_cum.strength
-            if (
-                line_strength is not None
-                and box_strength is not None
-                and not same_strength(line_strength, box_strength)
-            ):
+            if _strengths_disagree(line, paired_box, paired_cum):
                 line_flags.append("STRENGTH_MISMATCH")
 
         if _line_needs_review(line):

@@ -14,3 +14,6 @@ eval/raw_downloads/
 eval/cache/
 data/quota.json
 data/.quota.json.*
+
+# demo video intermediates (voice WAVs, raw take, clips)
+video/build/

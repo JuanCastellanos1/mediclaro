@@ -1,0 +1,24 @@
+{
+ "home": {
+  "start": 2.298,
+  "end": 12.395
+ },
+ "scan": {
+  "start": 12.395,
+  "loaded": 22.925,
+  "end": 28.022
+ },
+ "review": {
+  "start": 29.741,
+  "end": 54.241
+ },
+ "schedule": {
+  "start": 69.217,
+  "end": 99.724
+ },
+ "alerts": {
+  "start": 118.553,
+  "end": 138.553
+ },
+ "video": "C:\\Users\\acer\\Documents\\Webs\\mediclaro\\video\\build\\rec\\page@d864474b6bf25d4caa982829962effdd.webm"
+}

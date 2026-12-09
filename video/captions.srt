@@ -1,0 +1,199 @@
+1
+00:00:00,450 --> 00:00:04,625
+In Colombia you leave the pharmacy with
+a prescription and a bag of boxes that
+
+2
+00:00:04,675 --> 00:00:06,475
+rarely use the same names.
+
+3
+00:00:06,525 --> 00:00:10,237
+Older patients, and the relatives who
+care for them, are left to work out
+
+4
+00:00:10,287 --> 00:00:13,350
+which box is which, how
+many to take, and when.
+
+5
+00:00:14,682 --> 00:00:19,407
+MediClaro turns one photo of the
+prescription, plus the boxes, into a daily
+
+6
+00:00:19,457 --> 00:00:21,294
+schedule you can check and keep.
+
+7
+00:00:21,344 --> 00:00:23,757
+It works in Spanish and in English.
+
+8
+00:00:24,782 --> 00:00:26,420
+Let's try the built-in example:
+
+9
+00:00:26,470 --> 00:00:30,920
+a fictional prescription with warfarin,
+ibuprofen and omeprazole, plus two
+
+10
+00:00:30,970 --> 00:00:36,295
+boxes. Gemini, on Google's free tier,
+reads the photos and returns every field
+
+11
+00:00:36,345 --> 00:00:40,295
+with its own confidence. Reading
+is the only job the AI has.
+
+12
+00:00:41,315 --> 00:00:43,190
+Then plain code takes over.
+
+13
+00:00:43,240 --> 00:00:47,515
+Each medicine is checked against INVIMA,
+Colombia's official drug registry.
+
+14
+00:00:47,565 --> 00:00:50,428
+Ibuprofen and omeprazole
+match their boxes.
+
+15
+00:00:50,478 --> 00:00:53,840
+Warfarin has no box, so
+it stays not verified.
+
+16
+00:00:53,890 --> 00:00:57,915
+The prescription never says how often
+to take omeprazole, so the AI left that
+
+17
+00:00:57,965 --> 00:00:59,890
+field blank instead of guessing.
+
+18
+00:00:59,940 --> 00:01:03,015
+Nothing is scheduled until
+you fill it in and confirm:
+
+19
+00:01:03,065 --> 00:01:04,790
+one capsule, in the morning.
+
+20
+00:01:05,815 --> 00:01:08,365
+Confirmed lines become today's pillbox:
+
+21
+00:01:08,415 --> 00:01:13,228
+omeprazole on an empty stomach at six,
+warfarin at night, and ibuprofen, only
+
+22
+00:01:13,278 --> 00:01:15,690
+if there's pain, stays off the clock.
+
+23
+00:01:15,740 --> 00:01:19,940
+One tap downloads a schedule image for
+the lock screen or the fridge, drawn by
+
+24
+00:01:19,990 --> 00:01:22,265
+code from exactly what you confirmed.
+
+25
+00:01:22,315 --> 00:01:24,115
+There's also a calendar file.
+
+26
+00:01:26,022 --> 00:01:31,097
+Interaction alerts come from DDInter,
+a curated database, not from the model.
+
+27
+00:01:31,147 --> 00:01:33,635
+Warfarin with ibuprofen is severe:
+
+28
+00:01:33,685 --> 00:01:35,310
+a higher risk of bleeding.
+
+29
+00:01:35,360 --> 00:01:39,585
+Gemini only rewrites the official FDA
+label in plain language, with a link to
+
+30
+00:01:39,635 --> 00:01:43,485
+the source, and it is never allowed to
+call a combination safe or tell you to
+
+31
+00:01:43,535 --> 00:01:44,697
+stop a medicine.
+
+32
+00:01:46,022 --> 00:01:51,535
+Under the hood: FastAPI on Render's free
+plan, Gemini Flash-Lite for reading,
+
+33
+00:01:51,585 --> 00:01:55,472
+and open data from INVIMA,
+DDInter and openFDA.
+
+34
+00:01:55,522 --> 00:01:59,485
+On twenty held-out test photos, including
+blurred ones, it read ninety-eight
+
+35
+00:01:59,535 --> 00:02:03,997
+After the app's checks, every scheduled
+line was right, with zero dangerous errors.
+
+36
+00:02:04,047 --> 00:02:06,422
+After the app's checks, every scheduled
+line was right, with zero dangerous errors.
+
+37
+00:02:07,742 --> 00:02:12,167
+It isn't perfect. On one printed
+prescription the model read "once a day at
+
+38
+00:02:12,217 --> 00:02:15,267
+night" as just "once a
+day", and it was sure of it.
+
+39
+00:02:15,317 --> 00:02:19,517
+The schedule still came out right, but
+that is exactly why MediClaro shows you
+
+40
+00:02:19,567 --> 00:02:21,667
+every line before you rely on it.
+
+41
+00:02:22,982 --> 00:02:26,182
+MediClaro is information,
+not medical advice.
+
+42
+00:02:26,232 --> 00:02:28,945
+It gets you to your pharmacist
+with the right questions.
+
+43
+00:02:28,995 --> 00:02:31,657
+Try it at mediclaro.onrender.com.
+
